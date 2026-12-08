@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>RSM Quiz Live</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+:root{
+  --blue:#009CDE; --green:#3F9C35; --mid:#888B8D; --dark:#63666A; --night:#00153D; --light:#CCCFCF;
+  --red:#C8102E;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:"Segoe UI",Arial,Helvetica,sans-serif;background:var(--night);color:#fff;-webkit-tap-highlight-color:transparent}
+button{font-family:inherit;cursor:pointer;border:0}
+.hidden{display:none!important}
+.wrap{min-height:100%;display:flex;flex-direction:column}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:14px 28px;background:#000c24;border-bottom:4px solid var(--blue)}
+.brand{font-weight:700;font-size:20px;letter-spacing:.5px}
+.brand b{color:var(--blue)}
+.brand i{color:var(--green);font-style:normal}
+.meta{color:var(--light);font-size:15px}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;gap:22px;text-align:center}
+h1{font-size:clamp(28px,4vw,52px);line-height:1.15}
+h2{font-size:clamp(22px,3vw,38px);line-height:1.2}
+.sub{color:var(--light);font-size:18px}
+.btn{background:var(--blue);color:#fff;font-weight:700;font-size:20px;padding:14px 34px;border-radius:6px;transition:transform .08s,filter .15s}
+.btn:hover{filter:brightness(1.1)}
+.btn:active{transform:scale(.97)}
+.btn.green{background:var(--green)}
+.btn.grey{background:var(--dark)}
+.btn.small{font-size:15px;padding:9px 18px}
+.btn:disabled{background:var(--mid);cursor:not-allowed;filter:none}
+.card{background:#fff;color:var(--night);border-radius:10px;padding:26px 30px}
+.row{display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap}
+input[type=text],input[type=tel]{font-family:inherit;font-size:22px;padding:13px 16px;border-radius:6px;border:2px solid var(--light);width:100%;text-align:center;color:var(--night)}
+input:focus{outline:none;border-color:var(--blue)}
+.err{color:#ffb3b3;min-height:22px;font-size:16px}
+/* Lobby */
+.lobby{display:grid;grid-template-columns:auto 1fr;gap:32px;width:min(1200px,100%);align-items:start;text-align:left}
+.qrbox{background:#fff;padding:16px;border-radius:10px;text-align:center;color:var(--night)}
+.qrbox canvas,.qrbox img{display:block;margin:0 auto;image-rendering:pixelated}
+.pin{font-size:56px;font-weight:800;letter-spacing:6px;color:var(--night)}
+.pinlbl{font-size:14px;color:var(--dark);text-transform:uppercase;letter-spacing:2px;margin-top:8px}
+.url{font-size:13px;color:var(--dark);word-break:break-all;margin-top:6px;max-width:330px}
+.players{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.chip{background:rgba(255,255,255,.12);border-left:4px solid var(--green);padding:8px 14px;border-radius:4px;font-weight:600;font-size:18px;animation:pop .25s}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.count{font-size:46px;font-weight:800;color:var(--blue)}
+/* Question host */
+.qhead{width:min(1300px,100%);display:flex;justify-content:space-between;align-items:center;color:var(--light);font-size:18px}
+.qtext{background:#fff;color:var(--night);width:min(1300px,100%);padding:26px;border-radius:10px;font-size:clamp(24px,3.2vw,44px);font-weight:700;line-height:1.2}
+.timerwrap{display:flex;align-items:center;gap:30px;width:min(1300px,100%);justify-content:space-between}
+.timer{width:110px;height:110px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:800}
+.timer.warn{background:var(--red)}
+.anscount{text-align:center}
+.anscount .n{font-size:44px;font-weight:800}
+.anscount .l{color:var(--light)}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:min(1300px,100%)}
+.ans{display:flex;align-items:center;gap:16px;padding:22px 24px;border-radius:8px;font-size:clamp(18px,2.2vw,30px);font-weight:700;text-align:left;color:#fff;min-height:96px;position:relative;transition:opacity .3s}
+.ans .shape{font-size:1.3em;width:1.4em;text-align:center;flex:none}
+.c0{background:var(--blue)}.c1{background:var(--green)}.c2{background:var(--dark)}.c3{background:var(--mid)}
+.ans.dim{opacity:.28}
+.ans .tick{margin-left:auto;font-size:1.3em}
+.ans .cnt{margin-left:auto;background:rgba(0,0,0,.25);padding:4px 12px;border-radius:20px;font-size:.75em}
+.ans .tick+.cnt{margin-left:12px}
+.expl{background:rgba(255,255,255,.1);border-left:5px solid var(--green);padding:14px 20px;width:min(1300px,100%);text-align:left;font-size:20px;border-radius:4px}
+.bar{position:fixed;left:0;bottom:0;height:8px;background:var(--green);transition:width .25s linear}
+/* Leaderboard */
+.lb{width:min(800px,100%);display:flex;flex-direction:column;gap:10px}
+.lbrow{display:flex;align-items:center;background:#fff;color:var(--night);padding:14px 22px;border-radius:8px;font-size:24px;font-weight:700;animation:pop .3s}
+.lbrow .rk{width:52px;color:var(--blue)}
+.lbrow .nm{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbrow .gn{color:var(--green);font-size:16px;margin-right:16px}
+.podium{display:flex;align-items:flex-end;gap:16px;justify-content:center;margin-top:10px}
+.pod{width:200px;text-align:center}
+.pod .blk{border-radius:8px 8px 0 0;display:flex;align-items:flex-start;justify-content:center;padding-top:12px;font-size:48px;font-weight:800}
+.pod .nm{font-size:22px;font-weight:700;margin-bottom:8px;word-break:break-word}
+.pod .pt{color:var(--light);margin-bottom:6px}
+.p1 .blk{height:220px;background:var(--blue)}.p2 .blk{height:160px;background:var(--green)}.p3 .blk{height:110px;background:var(--dark)}
+.foot{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.status{position:fixed;right:12px;bottom:14px;font-size:12px;color:var(--mid)}
+.status.ok::before{content:"● ";color:var(--green)}
+.status.bad::before{content:"● ";color:var(--red)}
+.setup{width:min(760px,100%);text-align:left}
+.setup p{margin:8px 0;color:var(--dark)}
+.setup label{font-weight:700;display:block;margin-top:14px}
+.note{font-size:13px;color:var(--dark);margin-top:16px;border-top:1px solid var(--light);padding-top:12px}
+/* Player */
+body.player main{justify-content:center;padding:20px}
+.pans{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;width:100%;flex:1;max-height:70vh}
+.pans .ans{min-height:110px;font-size:17px;justify-content:flex-start;padding:14px 12px;gap:10px;min-width:0;overflow-wrap:anywhere;hyphens:auto}
+.pans .ans:active{transform:scale(.97)}
+.pq{font-size:20px;font-weight:700;line-height:1.25}
+.big{font-size:64px}
+.result-ok{background:var(--green)!important}
+.result-bad{background:var(--red)!important}
+.pscore{background:rgba(0,0,0,.25);padding:10px 22px;border-radius:30px;font-size:22px;font-weight:700}
+@media (max-width:820px){
+  .lobby{grid-template-columns:1fr}
+  .answers{grid-template-columns:1fr}
+  header.top{padding:10px 16px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><div class="brand"><b>RSM</b> <i>Quiz</i> Live</div><div class="meta" id="meta"></div></header>
+  <main id="app"></main>
+</div>
+<div class="bar hidden" id="bar"></div>
+<div class="status" id="status"></div>
+<script>
+/* ======================= Konfiguration ======================= */
+const DEFAULT_TITLE = "Anhangsprüfung – Wissensquiz";
+const DEFAULT_QUESTIONS = [{"q": "Welche Funktion hat der Anhang vor allem?", "a": ["Bilanz und GuV erläutern", "Die GuV ersetzen", "Nur Kennzahlen wiederholen", "Die Steuerlast berechnen"], "t": 30, "c": [0], "e": "Informations- und Erläuterungsfunktion; Schulungskonzept S. 2."}, {"q": "Was ist bei einer Anhangsprüfung besonders wichtig?", "a": ["Nur vorhandene Texte lesen", "Auch fehlende Angaben suchen", "Nur den Vorjahresanhang prüfen", "Nur Beträge über 1 Mio. prüfen"], "t": 30, "c": [1], "e": "Beide Prüfrichtungen: vom Anhang zum Beleg und vom Sachverhalt zur Angabe."}, {"q": "Was ist ein typischer Disclosure Trigger?", "a": ["Ein neuer Darlehensvertrag", "Ein neues Firmenlogo", "Ein geänderter Briefkopf", "Eine interne Raumplanung"], "t": 30, "c": [0], "e": "Neue Verträge können Angaben zu Laufzeit und Sicherheiten auslösen."}, {"q": "Welche Unterlage belegt Darlehenslaufzeiten am besten?", "a": ["Lohnjournal", "Darlehens- und Tilgungsplan", "Inventurprotokoll", "Kassenbuch"], "t": 30, "c": [1], "e": "Vertrag und Tilgungsplan enthalten Fälligkeiten und Konditionen."}, {"q": "Ein Darlehen ist grundschuldgesichert. Was prüfen?", "a": ["Nur die Zinszahlungen", "Betrag und Art der Sicherheit", "Nur den Darlehensgeber", "Nur den Buchungstext"], "t": 30, "c": [1], "e": "§ 285 Nr. 1 HGB betrifft u. a. gesicherte Verbindlichkeiten."}, {"q": "Ein Notes Auditor ist vollständig abgehakt. Was folgt?", "a": ["Die Prüfung ist automatisch fertig", "Fachliche Würdigung bleibt nötig", "Alle Angaben sind richtig", "Nachweise werden entbehrlich"], "t": 30, "c": [1], "e": "Eine Checkliste ersetzt keine Prüfung der Sachverhalte und Nachweise."}, {"q": "Was begründet „nicht anwendbar“ im Notes Auditor?", "a": ["Ein fehlender Beleg", "Eine sachbezogene Begründung", "Ein grünes Häkchen", "Die Vorjahresantwort allein"], "t": 30, "c": [1], "e": "Nichtanwendbarkeit ist anhand Rechtsform, Größenklasse und Sachverhalt zu begründen."}, {"q": "Was ist beim Anlagenspiegel abzustimmen?", "a": ["Nur die Überschrift", "Anfangsbestand und Bewegungen", "Nur die Nutzungsdauer", "Nur der Lagebericht"], "t": 30, "c": [1], "e": "Anfangsbestand, Zugänge, Abgänge und Abschreibungen sind nachzuvollziehen."}, {"q": "Was ist bei langfristigen Mietverträgen zu prüfen?", "a": ["Mögliche finanzielle Verpflichtungen", "Nur die Mietfläche", "Nur den Vertragsort", "Nur die Nebenkosten"], "t": 30, "c": [0], "e": "§ 285 Nr. 3a HGB kann sonstige finanzielle Verpflichtungen betreffen."}, {"q": "Was ist ein Fehler trotz vorhandener Anhangsangabe?", "a": ["Unkonkrete Standardformulierung", "Abgestimmter Zahlenwert", "Nachvollziehbare Erläuterung", "Passende Vertragsreferenz"], "t": 30, "c": [0], "e": "Eine formal vorhandene, aber inhaltlich leere Angabe kann unzureichend sein."}, {"q": "Welche Quelle zeigt neue Organbeschlüsse?", "a": ["Gesellschafterprotokolle", "Kassenbericht", "Anlageninventur", "Lohnsteueranmeldung"], "t": 30, "c": [0], "e": "Protokolle können neue Sachverhalte und Angaben auslösen."}, {"q": "Wozu dient die Disclosure-Matrix?", "a": ["Trigger, Norm und Nachweis verbinden", "Nur das Layout abstimmen", "Nur die GuV gliedern", "Den Lagebericht ersetzen"], "t": 30, "c": [0], "e": "Sie verbindet Sachverhalt, Anwendbarkeit, Fundstelle und Prüfungsergebnis."}, {"q": "Was prüft man bei Bewertungsmethoden?", "a": ["Abgleich mit tatsächlicher Bilanzierung", "Nur Rechtschreibung", "Nur den Anhang des Vorjahres", "Nur die Überschriften"], "t": 30, "c": [0], "e": "Angegebene Methoden müssen zur tatsächlich angewandten Rechnungslegung passen."}, {"q": "Was ist bei Konzernanhängen zusätzlich wichtig?", "a": ["Konsolidierungskreis und Methoden", "Nur die Muttergesellschaft", "Nur Einzelabschlusskonten", "Nur das Organigramm"], "t": 30, "c": [0], "e": "Konzernweite Informationen und Veränderungen sind einzubeziehen."}, {"q": "Was gehört in eine Prüfungsfeststellung?", "a": ["Beobachtung, Kriterium und Auswirkung", "Nur ein Kommentar", "Nur ein Screenshot", "Nur ein Ampelstatus"], "t": 30, "c": [0], "e": "Die Feststellung muss nachvollziehbar begründet und dokumentiert sein."}]
+;
+// Übertragungswege. 1. Wahl: ntfy.sh über normales HTTPS (geht durch die meisten Firmen-Firewalls).
+// Rückfall: öffentliche MQTT-Dienste über WebSocket.
+const NTFY = "https://ntfy.sh";
+const BROKERS = [
+  "wss://broker.hivemq.com:8884/mqtt",
+  "wss://broker.emqx.io:8084/mqtt",
+  "wss://mqtt.eclipseprojects.io:443/mqtt"
+];
+const NS = "rsmquizlive-v1-";
+const SHAPES = ["▲","◆","●","■"];
+const MQTT_LIB = "https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js";
+
+/* ======================= Hilfsfunktionen ======================= */
+const $ = s => document.querySelector(s);
+const app = $("#app");
+const params = new URLSearchParams(location.search);
+const NTFY_BASE = params.get("ntfy") || NTFY;        // nur für Tests / eigenen ntfy-Server
+const brokerParam = params.get("broker");
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function setStatus(ok,txt){const s=$("#status");s.className="status "+(ok?"ok":"bad");s.textContent=txt}
+function rid(n){const a="abcdefghijkmnpqrstuvwxyz23456789";let s="";for(const x of crypto.getRandomValues(new Uint8Array(n)))s+=a[x%a.length];return s}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const CONN_LOG=[];
+
+/* ======================= Übertragung ======================= */
+// Einheitliche Schnittstelle: T.pub(kanal, objekt) / T.on(kanal, fn, {latest})
+// Kanal "s" = Spielleitung -> Teilnehmer, Kanal "u" = Teilnehmer -> Spielleitung
+function ntfyTransport(pin){
+  const url=ch=>NTFY_BASE+"/"+NS+pin+ch;
+  const streams=[];
+  return {
+    kind:"n", label:"HTTPS",
+    async pub(ch,obj,tries=4){
+      for(let i=0;i<tries;i++){
+        try{
+          const r=await fetch(url(ch),{method:"POST",body:JSON.stringify(obj)});
+          if(r.ok)return true;
+          if(r.status!==429&&r.status<500)break;
+        }catch(e){}
+        await sleep(1500*(i+1));
+      }
+      setStatus(false,"Senden fehlgeschlagen – erneuter Versuch beim nächsten Schritt");
+      return false;
+    },
+    on(ch,fn,opt={}){
+      const es=new EventSource(url(ch)+"/sse"+(opt.latest?"?since=latest":""));
+      const handle=e=>{
+        let d;try{d=JSON.parse(e.data)}catch(x){return}
+        if(d.event&&d.event!=="message")return;
+        let m;try{m=JSON.parse(d.message)}catch(x){return}
+        fn(m);
+      };
+      es.onmessage=handle;
+      es.addEventListener("message",()=>{}); // Standard-Ereignis
+      es.addEventListener("open",()=>setStatus(true,"Verbunden (HTTPS)"));
+      es.onerror=()=>setStatus(false,"Verbindung unterbrochen – verbinde neu …");
+      streams.push(es);
+      return es;
+    },
+    close(){streams.forEach(s=>s.close())}
+  };
+}
+function loadScript(src){return new Promise((res,rej)=>{if(src===MQTT_LIB&&window.mqtt)return res();const s=document.createElement("script");s.src=src;s.onload=res;s.onerror=()=>rej(new Error("Laden fehlgeschlagen: "+src));document.head.appendChild(s)})}
+function mqttTransport(client,pin,idx){
+  const tp=ch=>NS+pin+"/"+ch, handlers={};
+  client.on("message",(t,buf)=>{const ch=t.split("/").pop();const s=buf.toString();if(!handlers[ch])return;if(!s){handlers[ch].forEach(f=>f(null));return}let m;try{m=JSON.parse(s)}catch(e){return}handlers[ch].forEach(f=>f(m))});
+  client.on("connect",()=>{Object.keys(handlers).forEach(ch=>client.subscribe(tp(ch),{qos:1}))});
+  return {
+    kind:"m", idx, label:"WebSocket",
+    async pub(ch,obj){client.publish(tp(ch),obj===null?"":JSON.stringify(obj),{qos:1,retain:ch==="s"});return true},
+    on(ch,fn){(handlers[ch]=handlers[ch]||[]).push(fn);client.subscribe(tp(ch),{qos:1})},
+    close(){try{client.publish(tp("s"),"",{retain:true});client.end()}catch(e){}}
+  };
+}
+async function mqttConnect(pin,startIdx){
+  try{await loadScript(MQTT_LIB)}catch(e){CONN_LOG.push("MQTT-Bibliothek ✖");return null}
+  const list=brokerParam?[brokerParam]:BROKERS;
+  for(let i=startIdx||0;i<list.length;i++){
+    const url=list[i];
+    setStatus(false,"Verbinde (WebSocket) …");
+    const c=await new Promise(res=>{
+      const c=mqtt.connect(url,{clientId:"rq_"+rid(10),clean:true,reconnectPeriod:2000,connectTimeout:6000,keepalive:30});
+      const t=setTimeout(()=>{c.end(true);res(null)},7000);
+      c.once("connect",()=>{clearTimeout(t);res(c)});
+      c.on("error",()=>{});
+    });
+    if(c){setStatus(true,"Verbunden (WebSocket)");c.on("offline",()=>setStatus(false,"Verbindung unterbrochen – verbinde neu …"));c.on("connect",()=>setStatus(true,"Verbunden (WebSocket)"));return mqttTransport(c,pin,i)}
+    CONN_LOG.push(url.replace(/^wss:\/\//,"").replace(/\/mqtt$/,"")+" ✖");
+  }
+  return null;
+}
+// Spielleitung: erst HTTPS testen (eigene Nachricht muss zurückkommen), dann WebSocket
+async function hostConnect(pin,onUp){
+  if(!brokerParam){
+    setStatus(false,"Verbinde (HTTPS) …");
+    const T=ntfyTransport(pin);
+    const probe=rid(6);
+    const ok=await new Promise(res=>{
+      const t=setTimeout(()=>res(false),9000);
+      let sent=false;
+      const es=T.on("u",m=>{ if(m&&m.k==="probe"&&m.p===probe){clearTimeout(t);res(true)} else onUp(m) });
+      const send=()=>{if(!sent){sent=true;T.pub("u",{k:"probe",p:probe},2).then(r=>{if(!r){clearTimeout(t);res(false)}})}};
+      es.addEventListener("open",send);
+      setTimeout(send,2500); // falls kein open-Ereignis gemeldet wird
+    });
+    if(ok){setStatus(true,"Verbunden (HTTPS)");return T}
+    T.close();CONN_LOG.push("ntfy.sh (HTTPS) ✖");
+  }
+  const T=await mqttConnect(pin,0);
+  if(T)T.on("u",onUp);
+  return T;
+}
+
+/* ============================================================== */
+/* ============================ HOST ============================ */
+/* ============================================================== */
+const H = {
+  title: DEFAULT_TITLE, questions: DEFAULT_QUESTIONS.slice(),
+  pin:null, T:null,
+  players:{},
+  phase:"setup", qi:-1, qStart:0, timerInt:null, pubT:null, seq:0
+};
+
+function hostSetup(){
+  H.phase="setup";
+  $("#meta").textContent="";
+  app.innerHTML=`
+  <h1>${esc(H.title)}</h1>
+  <div class="card setup">
+    <label>Titel</label>
+    <input type="text" id="ttl" value="${esc(H.title)}">
+    <label>Fragen</label>
+    <p id="qinfo"></p>
+    <div class="row" style="justify-content:flex-start">
+      <button class="btn grey small" id="upl">Andere Excel laden (Kahoot-Format)</button>
+      <button class="btn grey small" id="rst">Standardfragen</button>
+      <input type="file" id="file" accept=".xlsx,.xls" class="hidden">
+    </div>
+    <p class="err" id="ferr" style="color:var(--red)"></p>
+    <div class="row" style="margin-top:10px"><button class="btn green" id="go">Spiel erstellen</button></div>
+    <div class="note">Excel-Format: Blatt 1 = Kahoot-Importvorlage (Question | Answer 1–4 | Time limit (sec) | Correct answer(s)). Optional Blatt 2: Spalte C „Begründung“ – wird nach jeder Frage angezeigt.<br>
+    Hinweis: Die Synchronisation läuft über einen öffentlichen, kostenlosen Dienst. Bitte keine Mandantendaten in Fragen oder Spielernamen verwenden.</div>
+  </div>`;
+  $("#qinfo").textContent=`${H.questions.length} Fragen geladen · Ø ${Math.round(H.questions.reduce((s,q)=>s+q.t,0)/H.questions.length)} s pro Frage`;
+  $("#ttl").oninput=e=>H.title=e.target.value;
+  $("#rst").onclick=()=>{H.questions=DEFAULT_QUESTIONS.slice();H.title=DEFAULT_TITLE;hostSetup()};
+  $("#upl").onclick=()=>$("#file").click();
+  $("#file").onchange=async e=>{
+    const f=e.target.files[0]; if(!f)return;
+    try{
+      await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");
+      const qs=parseWorkbook(XLSX.read(await f.arrayBuffer(),{type:"array"}));
+      if(!qs.length)throw new Error("Keine gültigen Fragen gefunden.");
+      H.questions=qs; hostSetup();
+    }catch(err){$("#ferr").textContent="Fehler beim Einlesen: "+err.message}
+  };
+  $("#go").onclick=hostCreate;
+}
+function parseWorkbook(wb){
+  const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});
+  let h=rows.findIndex(r=>r.some(c=>/question|frage/i.test(String(c)))), qc=0;
+  if(h<0)h=0; else qc=rows[h].findIndex(c=>/question|frage/i.test(String(c)));
+  const expl={};
+  if(wb.SheetNames[1])XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[1]],{header:1,defval:""}).slice(1).forEach(r=>{const n=parseInt(r[0]);if(n&&r[2])expl[n]=String(r[2])});
+  const out=[];let n=0;
+  for(const r of rows.slice(h+1)){
+    const q=String(r[qc]).trim(); if(!q)continue;
+    const a=[1,2,3,4].map(i=>String(r[qc+i]).trim());
+    const t=parseInt(r[qc+5])||30;
+    const c=String(r[qc+6]).split(/[,;\s]+/).map(x=>parseInt(x)-1).filter(x=>x>=0&&x<4&&a[x]);
+    const ans=a.filter(Boolean); if(ans.length<2||!c.length)continue;
+    n++;
+    const map=[];let m=0;a.forEach((x,i)=>{if(x)map[i]=m++});
+    out.push({q,a:ans,t:Math.min(Math.max(t,5),240),c:c.map(i=>map[i]),e:expl[n]||""});
+  }
+  return out;
+}
+
+async function hostCreate(){
+  H.pin=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
+  H.players={};H.qi=-1;CONN_LOG.length=0;
+  app.innerHTML=`<h2>Verbinde …</h2><p class="sub">Teste Übertragungswege (bis ca. 30 Sekunden)</p>`;
+  H.T=await hostConnect(H.pin,hostOnMsg);
+  if(!H.T){app.innerHTML=`<h2>Keine Verbindung möglich</h2><p class="sub">Aus diesem Netzwerk ist keiner der kostenlosen Dienste erreichbar (Firewall/Proxy).</p><p class="sub" style="font-size:14px">Getestet: ${esc(CONN_LOG.join(" · "))}</p><button class="btn" id="bk">Zurück</button>`;$("#bk").onclick=hostSetup;return}
+  window.addEventListener("beforeunload",()=>{if(H.T&&H.T.kind==="m")H.T.close()});
+  hostLobby();
+}
+function joinURL(){
+  const u=new URL(location.href);
+  u.search="";u.hash="";
+  u.searchParams.set("join",H.pin);
+  if(H.T.kind==="m"){ if(brokerParam)u.searchParams.set("broker",brokerParam); else u.searchParams.set("b",H.T.idx); }
+  else if(params.get("ntfy"))u.searchParams.set("ntfy",params.get("ntfy"));
+  return u.toString();
+}
+function hostOnMsg(m){
+  if(!m||typeof m.id!=="string"||m.id.length>20)return;
+  if(m.k==="join"){
+    let name=String(m.name||"").trim().slice(0,20)||"Spieler";
+    if(!H.players[m.id]){
+      const names=new Set(Object.values(H.players).map(p=>p.name));
+      let base=name,k=2;while(names.has(name))name=base+" "+(k++);
+      H.players[m.id]={name,score:0,answers:{}};
+      if(H.phase==="lobby")renderPlayers();
+    }
+    if(H.phase==="lobby")schedulePub(); else pubState(); // Nachzügler/Neuverbindung bekommt aktuellen Stand
+  } else if(m.k==="ans"){
+    if(H.phase!=="question"||m.q!==H.qi)return;
+    const p=H.players[m.id]; if(!p||p.answers[H.qi])return;
+    const a=parseInt(m.a), Q=H.questions[H.qi];
+    if(!(a>=0&&a<Q.a.length))return;
+    const ms=Date.now()-H.qStart, lim=Q.t*1000;
+    if(ms>lim+3000)return;
+    const ok=Q.c.includes(a);
+    p.answers[H.qi]={a,ms,pts:ok?Math.round(1000*(1-Math.min(ms,lim)/lim/2)):0,ok};
+    const n=Object.values(H.players).filter(x=>x.answers[H.qi]).length;
+    const el=$("#acnt"); if(el)el.textContent=n;
+    if(n>=Object.keys(H.players).length)setTimeout(hostReveal,400);
+  }
+}
+// In der Lobby gebündelt senden (schont das Anfragelimit des Dienstes)
+function schedulePub(){if(H.pubT)return;H.pubT=setTimeout(()=>{H.pubT=null;pubState()},2500)}
+function ranking(){return Object.entries(H.players).map(([id,p])=>({id,...p})).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name))}
+async function pubState(){
+  if(!H.T)return;
+  const Q=H.questions[H.qi];
+  const s={k:"state",seq:++H.seq,phase:H.phase,title:H.title,qi:H.qi,total:H.questions.length,n:Object.keys(H.players).length};
+  if(H.phase==="lobby")s.players=Object.keys(H.players).slice(-150);
+  if(H.phase==="question"){s.q=Q.q;s.a=Q.a;s.left=Math.max(0,Math.round((Q.t*1000-(Date.now()-H.qStart))/1000))}
+  if(["reveal","board","end"].includes(H.phase)){
+    s.a=Q.a;s.c=Q.c;
+    const r=ranking().map((p,i)=>{const a=p.answers[H.qi];return [p.id,p.score,i+1,a?a.pts:0,a?(a.ok?1:0):-1]});
+    const full=JSON.stringify(Object.assign({r},s));
+    if(full.length<3600)s.r=r;
+    else for(let i=0;i<r.length;i+=60)await H.T.pub("s",{k:"res",qi:H.qi,r:r.slice(i,i+60)});
+  }
+  await H.T.pub("s",s);
+}
+
+function hostLobby(){
+  H.phase="lobby";
+  const url=joinURL();
+  $("#meta").textContent=H.title;
+  app.innerHTML=`
+  <div class="lobby">
+    <div class="qrbox">
+      <div id="qr"></div>
+      <div class="pinlbl">Spiel-PIN</div>
+      <div class="pin">${H.pin}</div>
+      <div class="url">${esc(url)}</div>
+      ${location.protocol==="file:"?'<p class="err" style="color:var(--red)">Achtung: Die Seite ist lokal geöffnet (file://). Handys können diesen Link nicht öffnen – Seite bitte über eine Web-Adresse (z. B. GitHub Pages) aufrufen.</p>':''}
+    </div>
+    <div>
+      <h1>${esc(H.title)}</h1>
+      <p class="sub" style="margin-top:8px">QR-Code scannen, Namen eingeben – fertig. ${H.questions.length} Fragen.</p>
+      <div class="row" style="justify-content:flex-start;margin-top:22px;gap:26px">
+        <div><div class="count" id="pc">0</div><div class="sub">Teilnehmer</div></div>
+        <button class="btn green" id="start" disabled>Quiz starten</button>
+      </div>
+      <div class="players" id="plist"></div>
+    </div>
+  </div>`;
+  const qr=qrcode(0,"M");qr.addData(url);qr.make();
+  const size=Math.min(340,Math.floor(window.innerHeight*0.45));
+  $("#qr").innerHTML=qr.createImgTag(Math.max(3,Math.floor(size/(qr.getModuleCount()+8))),16);
+  $("#start").onclick=()=>hostQuestion(0);
+  renderPlayers();pubState();
+}
+function renderPlayers(){
+  const l=$("#plist");if(!l)return;
+  const ps=Object.values(H.players);
+  $("#pc").textContent=ps.length;
+  $("#start").disabled=ps.length===0;
+  l.innerHTML=ps.map(p=>`<div class="chip">${esc(p.name)}</div>`).join("");
+}
+function hostQuestion(i){
+  clearTimeout(H.pubT);H.pubT=null;
+  H.qi=i;H.phase="question";H.qStart=Date.now();
+  const Q=H.questions[i];
+  $("#meta").textContent=`PIN ${H.pin} · ${Object.keys(H.players).length} Teilnehmer`;
+  app.innerHTML=`
+    <div class="qhead"><span>Frage ${i+1} / ${H.questions.length}</span><span>${esc(H.title)}</span></div>
+    <div class="qtext">${esc(Q.q)}</div>
+    <div class="timerwrap">
+      <div class="timer" id="tm">${Q.t}</div>
+      <div class="anscount"><div class="n" id="acnt">0</div><div class="l">Antworten</div></div>
+      <button class="btn grey small" id="skip">Auflösen</button>
+    </div>
+    <div class="answers">${Q.a.map((a,k)=>`<div class="ans c${k}"><span class="shape">${SHAPES[k]}</span><span>${esc(a)}</span></div>`).join("")}</div>`;
+  $("#skip").onclick=hostReveal;
+  const bar=$("#bar");bar.classList.remove("hidden");bar.style.width="100%";
+  clearInterval(H.timerInt);
+  H.timerInt=setInterval(()=>{
+    const left=Q.t*1000-(Date.now()-H.qStart), tm=$("#tm"); if(!tm)return;
+    tm.textContent=Math.max(0,Math.ceil(left/1000));
+    tm.classList.toggle("warn",left<5500);
+    bar.style.width=Math.max(0,left/(Q.t*1000)*100)+"%";
+    if(left<=0)hostReveal();
+  },200);
+  pubState();
+}
+function hostReveal(){
+  if(H.phase!=="question")return;
+  clearInterval(H.timerInt);$("#bar").classList.add("hidden");
+  H.phase="reveal";
+  const Q=H.questions[H.qi], dist=Q.a.map(()=>0);
+  for(const p of Object.values(H.players)){const a=p.answers[H.qi];if(a){dist[a.a]++;p.score+=a.pts;}}
+  app.innerHTML=`
+    <div class="qhead"><span>Frage ${H.qi+1} / ${H.questions.length}</span><span>${esc(H.title)}</span></div>
+    <div class="qtext">${esc(Q.q)}</div>
+    <div class="answers">${Q.a.map((a,k)=>`<div class="ans c${k} ${Q.c.includes(k)?"":"dim"}"><span class="shape">${SHAPES[k]}</span><span>${esc(a)}</span>${Q.c.includes(k)?'<span class="tick">✔</span>':''}<span class="cnt">${dist[k]}</span></div>`).join("")}</div>
+    ${Q.e?`<div class="expl"><b>Begründung:</b> ${esc(Q.e)}</div>`:""}
+    <div class="foot"><button class="btn" id="nx">${H.qi+1<H.questions.length?"Zwischenstand":"Endergebnis"}</button></div>`;
+  $("#nx").onclick=()=>H.qi+1<H.questions.length?hostBoard():hostEnd();
+  pubState();
+}
+function hostBoard(){
+  H.phase="board";
+  const r=ranking().slice(0,5);
+  app.innerHTML=`<h2>Zwischenstand</h2>
+    <div class="lb">${r.map((p,i)=>{const a=p.answers[H.qi];return `<div class="lbrow"><span class="rk">${i+1}.</span><span class="nm">${esc(p.name)}</span>${a&&a.pts?`<span class="gn">+${a.pts}</span>`:""}<span>${p.score}</span></div>`}).join("")||'<p class="sub">Noch keine Punkte.</p>'}</div>
+    <div class="foot"><button class="btn green" id="nx">Nächste Frage ▶</button></div>`;
+  $("#nx").onclick=()=>hostQuestion(H.qi+1);
+  pubState();
+}
+function hostEnd(){
+  H.phase="end";
+  const r=ranking();
+  const pod=[1,0,2].map(i=>r[i]?`<div class="pod p${i+1}"><div class="nm">${esc(r[i].name)}</div><div class="pt">${r[i].score} Punkte</div><div class="blk">${i+1}</div></div>`:"").join("");
+  app.innerHTML=`<h1>🏆 Endergebnis</h1>
+    <div class="podium">${pod}</div>
+    <div class="lb" style="margin-top:10px">${r.slice(3,10).map((p,i)=>`<div class="lbrow"><span class="rk">${i+4}.</span><span class="nm">${esc(p.name)}</span><span>${p.score}</span></div>`).join("")}</div>
+    <div class="foot"><button class="btn grey" id="csv">Ergebnisse als CSV</button><button class="btn" id="again">Neues Spiel</button></div>`;
+  $("#csv").onclick=exportCSV;
+  $("#again").onclick=()=>{if(H.T)H.T.close();H.T=null;hostSetup()};
+  pubState();
+}
+function exportCSV(){
+  const r=ranking();
+  const lines=[["Rang","Name","Punkte","Richtig"].concat(H.questions.map((_,i)=>"F"+(i+1))).join(";")];
+  r.forEach((p,i)=>{
+    const ok=Object.values(p.answers).filter(a=>a.ok).length;
+    lines.push([i+1,'"'+p.name.replace(/"/g,'""')+'"',p.score,ok].concat(H.questions.map((_,q)=>{const a=p.answers[q];return a?(a.ok?"richtig":"falsch"):"-"})).join(";"));
+  });
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download="Quiz_Ergebnisse_"+H.pin+".csv";a.click();
+}
+
+/* ============================================================== */
+/* =========================== PLAYER =========================== */
+/* ============================================================== */
+const P={pin:null,T:null,id:null,name:null,state:null,res:{},answered:{},lastKey:"",cd:null,seq:0};
+
+function playerEnter(prefPin){
+  document.body.classList.add("player");
+  app.innerHTML=`
+    <h2>Mitspielen</h2>
+    <div class="card" style="width:min(420px,100%);display:flex;flex-direction:column;gap:12px">
+      <input type="tel" id="pin" placeholder="Spiel-PIN" maxlength="6" value="${esc(prefPin||"")}" ${prefPin?"readonly":""}>
+      <input type="text" id="nm" placeholder="Dein Name" maxlength="20" autocomplete="off">
+      <button class="btn green" id="jb">Beitreten</button>
+      <div class="err" id="jerr" style="color:var(--red)"></div>
+    </div>`;
+  try{const s=sessionStorage.getItem("rq_name");if(s)$("#nm").value=s}catch(e){}
+  (prefPin?$("#nm"):$("#pin")).focus();
+  const go=()=>{
+    const pin=$("#pin").value.trim(), nm=$("#nm").value.trim();
+    if(!/^\d{6}$/.test(pin)){$("#jerr").textContent="Bitte 6-stellige PIN eingeben.";return}
+    if(!nm){$("#jerr").textContent="Bitte Namen eingeben.";return}
+    playerJoin(pin,nm);
+  };
+  $("#jb").onclick=go;
+  $("#nm").onkeydown=e=>{if(e.key==="Enter")go()};
+}
+async function playerJoin(pin,name){
+  P.pin=pin;P.name=name;
+  try{sessionStorage.setItem("rq_name",name);P.id=sessionStorage.getItem("rq_id_"+pin)}catch(e){}
+  if(!P.id){P.id=rid(8);try{sessionStorage.setItem("rq_id_"+pin,P.id)}catch(e){}}
+  app.innerHTML=`<h2>Verbinde …</h2>`;
+  const useMqtt=params.has("b")||brokerParam;
+  if(useMqtt){
+    P.T=await mqttConnect(pin,parseInt(params.get("b"))||0);
+    if(!P.T){app.innerHTML=`<h2>Keine Verbindung</h2><p class="sub">Bitte mobile Daten statt Firmen-WLAN nutzen und neu laden.</p>`;return}
+    P.T.on("s",onState);
+  } else {
+    P.T=ntfyTransport(pin);
+    P.T.on("s",onState,{latest:true});
+  }
+  await P.T.pub("u",{k:"join",id:P.id,name:P.name});
+  setTimeout(()=>{if(!P.state)app.innerHTML=`<h2>Spiel nicht gefunden</h2><p class="sub">PIN ${esc(pin)} ist nicht aktiv oder die Verbindung ist gestört.</p><button class="btn" onclick="location.reload()">Erneut versuchen</button>`},10000);
+}
+function onState(m){
+  if(m===null){P.state=null;playerRender();return}
+  if(!m)return;
+  if(m.k==="res"){const t=P.res[m.qi]=P.res[m.qi]||{};(m.r||[]).forEach(e=>t[e[0]]=e);if(P.state&&P.state.qi===m.qi){P.lastKey="";playerRender()}return}
+  if(m.k!=="state"||(m.seq&&m.seq<P.seq&&m.seq>1))return;
+  P.seq=m.seq||0;
+  if(m.r){const t=P.res[m.qi]={};m.r.forEach(e=>t[e[0]]=e)}
+  P.state=m;playerRender();
+}
+function playerRender(){
+  const s=P.state;
+  if(!s){app.innerHTML=`<h2>Spiel beendet</h2><p class="sub">Danke fürs Mitmachen!</p>`;return}
+  $("#meta").textContent=P.name;
+  const me=(P.res[s.qi]||{})[P.id];
+  if(s.phase==="lobby"){
+    const inList=(s.players||[]).includes(P.id)||(s.players||[]).length>=150;
+    const key="lobby"+inList; if(P.lastKey===key)return; P.lastKey=key;
+    app.innerHTML=inList?`<div class="big">✔</div><h2>Du bist dabei!</h2><p class="sub">Warte auf den Start …</p><p class="pscore">${esc(P.name)}</p>`:`<div class="big">⏳</div><h2>Trete bei …</h2>`;
+    return;
+  }
+  const key=s.phase+":"+s.qi+":"+(me?me.join():"");
+  if(P.lastKey===key)return; P.lastKey=key;
+  clearInterval(P.cd);
+  document.body.classList.remove("result-ok","result-bad");
+  if(s.phase==="question"){
+    if(P.answered[s.qi]!==undefined){app.innerHTML=`<div class="big">${SHAPES[P.answered[s.qi]]}</div><h2>Antwort gesendet</h2><p class="sub">Warte auf die anderen …</p>`;return}
+    app.innerHTML=`
+      <p class="sub">Frage ${s.qi+1} / ${s.total} · <span id="pcd">${s.left}</span> s</p>
+      <div class="pq">${esc(s.q)}</div>
+      <div class="pans">${s.a.map((a,k)=>`<button class="ans c${k}" data-k="${k}"><span class="shape">${SHAPES[k]}</span><span>${esc(a)}</span></button>`).join("")}</div>`;
+    let left=s.left;P.cd=setInterval(()=>{left--;const el=$("#pcd");if(el)el.textContent=Math.max(0,left);if(left<=0)clearInterval(P.cd)},1000);
+    app.querySelectorAll(".pans .ans").forEach(b=>b.onclick=()=>{
+      const k=+b.dataset.k;P.answered[s.qi]=k;
+      P.T.pub("u",{k:"ans",id:P.id,q:s.qi,a:k});
+      if(navigator.vibrate)navigator.vibrate(40);
+      P.lastKey="";playerRender();
+    });
+    return;
+  }
+  if(s.phase==="reveal"){
+    if(!me){app.innerHTML=`<div class="big">⏳</div><h2>Auswertung …</h2>`;P.lastKey="";return}
+    const res=me[4];
+    document.body.classList.add(res===1?"result-ok":"result-bad");
+    app.innerHTML=res===1?`<div class="big">✔</div><h1>Richtig!</h1><p class="pscore">+${me[3]} Punkte</p><p class="sub" style="color:#fff">Platz ${me[2]} · ${me[1]} Punkte</p>`
+      :`<div class="big">✖</div><h1>${res===0?"Leider falsch":"Keine Antwort"}</h1><p class="sub" style="color:#fff">Richtig: ${esc(s.c.map(i=>s.a[i]).join(" / "))}</p><p class="pscore">Platz ${me[2]} · ${me[1]} Punkte</p>`;
+    return;
+  }
+  if(s.phase==="board"){app.innerHTML=`<h2>Zwischenstand</h2>${me?`<div class="big">#${me[2]}</div><p class="pscore">${me[1]} Punkte</p>`:""}<p class="sub">Gleich geht's weiter …</p>`;return}
+  if(s.phase==="end")app.innerHTML=`<h1>Quiz beendet</h1>${me?`<div class="big">${me[2]<=3?["🥇","🥈","🥉"][me[2]-1]:"#"+me[2]}</div><p class="pscore">${me[1]} Punkte</p><p class="sub">von ${s.n} Teilnehmern</p>`:""}<p class="sub">Danke fürs Mitmachen!</p>`;
+}
+
+/* ======================= Start ======================= */
+(function init(){
+  const j=params.get("join");
+  if(j!==null||params.has("play"))playerEnter(/^\d{6}$/.test(j||"")?j:"");
+  else hostSetup();
+})();
+
+</script>
+</body>
+</html>
