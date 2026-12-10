@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>RSM Quiz Live</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+:root{
+  --blue:#009CDE; --green:#3F9C35; --mid:#888B8D; --dark:#63666A; --night:#00153D; --light:#CCCFCF;
+  --red:#C8102E;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:"Segoe UI",Arial,Helvetica,sans-serif;background:var(--night);color:#fff;-webkit-tap-highlight-color:transparent}
+button{font-family:inherit;cursor:pointer;border:0}
+.hidden{display:none!important}
+.wrap{min-height:100%;display:flex;flex-direction:column}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:14px 28px;background:#000c24;border-bottom:4px solid var(--blue)}
+.brand{font-weight:700;font-size:20px;letter-spacing:.5px}
+.brand b{color:var(--blue)}
+.brand i{color:var(--green);font-style:normal}
+.meta{color:var(--light);font-size:15px}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;gap:22px;text-align:center}
+h1{font-size:clamp(28px,4vw,52px);line-height:1.15}
+h2{font-size:clamp(22px,3vw,38px);line-height:1.2}
+.sub{color:var(--light);font-size:18px}
+.btn{background:var(--blue);color:#fff;font-weight:700;font-size:20px;padding:14px 34px;border-radius:6px;transition:transform .08s,filter .15s}
+.btn:hover{filter:brightness(1.1)}
+.btn:active{transform:scale(.97)}
+.btn.green{background:var(--green)}
+.btn.grey{background:var(--dark)}
+.btn.small{font-size:15px;padding:9px 18px}
+.btn:disabled{background:var(--mid);cursor:not-allowed;filter:none}
+.card{background:#fff;color:var(--night);border-radius:10px;padding:26px 30px}
+.row{display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap}
+input[type=text],input[type=tel]{font-family:inherit;font-size:22px;padding:13px 16px;border-radius:6px;border:2px solid var(--light);width:100%;text-align:center;color:var(--night)}
+input:focus{outline:none;border-color:var(--blue)}
+.err{color:#ffb3b3;min-height:22px;font-size:16px}
+/* Lobby */
+.lobby{display:grid;grid-template-columns:auto 1fr;gap:32px;width:min(1200px,100%);align-items:start;text-align:left}
+.qrbox{background:#fff;padding:16px;border-radius:10px;text-align:center;color:var(--night)}
+.qrbox canvas,.qrbox img{display:block;margin:0 auto;image-rendering:pixelated}
+.pin{font-size:56px;font-weight:800;letter-spacing:6px;color:var(--night)}
+.pinlbl{font-size:14px;color:var(--dark);text-transform:uppercase;letter-spacing:2px;margin-top:8px}
+.url{font-size:13px;color:var(--dark);word-break:break-all;margin-top:6px;max-width:330px}
+.players{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.chip{background:rgba(255,255,255,.12);border-left:4px solid var(--green);padding:8px 14px;border-radius:4px;font-weight:600;font-size:18px;animation:pop .25s}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.count{font-size:46px;font-weight:800;color:var(--blue)}
+/* Question host */
+.qhead{width:min(1300px,100%);display:flex;justify-content:space-between;align-items:center;color:var(--light);font-size:18px}
+.qtext{background:#fff;color:var(--night);width:min(1300px,100%);padding:26px;border-radius:10px;font-size:clamp(24px,3.2vw,44px);font-weight:700;line-height:1.2}
+.timerwrap{display:flex;align-items:center;gap:30px;width:min(1300px,100%);justify-content:space-between}
+.timer{width:110px;height:110px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:800}
+.timer.warn{background:var(--red)}
+.anscount{text-align:center}
+.anscount .n{font-size:44px;font-weight:800}
+.anscount .l{color:var(--light)}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:min(1300px,100%)}
+.ans{display:flex;align-items:center;gap:16px;padding:22px 24px;border-radius:8px;font-size:clamp(18px,2.2vw,30px);font-weight:700;text-align:left;color:#fff;min-height:96px;position:relative;transition:opacity .3s}
+.ans .shape{font-size:1.3em;width:1.4em;text-align:center;flex:none}
+.c0{background:var(--blue)}.c1{background:var(--green)}.c2{background:var(--dark)}.c3{background:var(--mid)}
+.ans.dim{opacity:.28}
+.ans .tick{margin-left:auto;font-size:1.3em}
+.ans .cnt{margin-left:auto;background:rgba(0,0,0,.25);padding:4px 12px;border-radius:20px;font-size:.75em}
+.ans .tick+.cnt{margin-left:12px}
+.expl{background:rgba(255,255,255,.1);border-left:5px solid var(--green);padding:14px 20px;width:min(1300px,100%);text-align:left;font-size:20px;border-radius:4px}
+.bar{position:fixed;left:0;bottom:0;height:8px;background:var(--green);transition:width .25s linear}
+/* Leaderboard */
+.lb{width:min(800px,100%);display:flex;flex-direction:column;gap:10px}
+.lbrow{display:flex;align-items:center;background:#fff;color:var(--night);padding:14px 22px;border-radius:8px;font-size:24px;font-weight:700;animation:pop .3s}
+.lbrow .rk{width:52px;color:var(--blue)}
+.lbrow .nm{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbrow .gn{color:var(--green);font-size:16px;margin-right:16px}
+.podium{display:flex;align-items:flex-end;gap:16px;justify-content:center;margin-top:10px}
+.pod{width:200px;text-align:center}
+.pod .blk{border-radius:8px 8px 0 0;display:flex;align-items:flex-start;justify-content:center;padding-top:12px;font-size:48px;font-weight:800}
+.pod .nm{font-size:22px;font-weight:700;margin-bottom:8px;word-break:break-word}
+.pod .pt{color:var(--light);margin-bottom:6px}
+.p1 .blk{height:220px;background:var(--blue)}.p2 .blk{height:160px;background:var(--green)}.p3 .blk{height:110px;background:var(--dark)}
+.foot{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.status{position:fixed;right:12px;bottom:14px;font-size:12px;color:var(--mid)}
+.status.ok::before{content:"● ";color:var(--green)}
+.status.bad::before{content:"● ";color:var(--red)}
+.setup{width:min(760px,100%);text-align:left}
+.setup p{margin:8px 0;color:var(--dark)}
+.setup label{font-weight:700;display:block;margin-top:14px}
+.note{font-size:13px;color:var(--dark);margin-top:16px;border-top:1px solid var(--light);padding-top:12px}
+/* Player */
+body.player main{justify-content:center;padding:20px}
+.pans{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;width:100%;flex:1;max-height:70vh}
+.pans .ans{min-height:110px;font-size:17px;justify-content:flex-start;padding:14px 12px;gap:10px;min-width:0;overflow-wrap:anywhere;hyphens:auto}
+.pans .ans:active{transform:scale(.97)}
+.pq{font-size:20px;font-weight:700;line-height:1.25}
+.big{font-size:64px}
+.result-ok{background:var(--green)!important}
+.result-bad{background:var(--red)!important}
+.pscore{background:rgba(0,0,0,.25);padding:10px 22px;border-radius:30px;font-size:22px;font-weight:700}
+@media (max-width:820px){
+  .lobby{grid-template-columns:1fr}
+  .answers{grid-template-columns:1fr}
+  header.top{padding:10px 16px}
+}
+</style>
+<style>
+.pausegrid{grid-template-columns:1fr auto}
+.qrbox.small .pin{font-size:34px;letter-spacing:4px}
+.blocktag{display:inline-block;background:var(--green);color:#fff;font-weight:700;padding:6px 16px;border-radius:20px;font-size:16px;letter-spacing:.5px}
+.blockh{font-size:clamp(34px,5vw,64px);margin:10px 0}
+.resume{border-left:6px solid var(--green);margin-bottom:6px}
+.setup textarea{width:100%;font-family:inherit;font-size:15px;padding:10px;border:2px solid var(--light);border-radius:6px;color:var(--night)}
+.setup details{margin-top:14px}
+.setup summary{cursor:pointer;font-weight:700;color:var(--blue)}
+.pans.two{grid-template-columns:minmax(0,1fr);max-height:none}
+.pans.two .ans{min-height:120px;font-size:22px;justify-content:center}
+body.bingo-mode main{justify-content:flex-start}
+.bingo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%;max-width:520px}
+.bingo .cell{aspect-ratio:1/1;background:#fff;color:var(--night);border-radius:6px;font-family:inherit;font-weight:700;font-size:12.5px;line-height:1.15;padding:4px;overflow-wrap:anywhere;hyphens:auto;display:flex;align-items:center;justify-content:center;text-align:center;transition:background .15s,transform .08s}
+.bingo .cell:active{transform:scale(.95)}
+.bingo .cell.on{background:var(--green);color:#fff}
+.bingo-btn{font-size:30px;padding:18px 50px;animation:glow 1s infinite alternate}
+@keyframes glow{from{box-shadow:0 0 0 0 rgba(63,156,53,.7)}to{box-shadow:0 0 0 14px rgba(63,156,53,0)}}
+.bingo-win{background:var(--green);font-size:24px;font-weight:800;padding:14px 22px;border-radius:10px}
+@media (max-width:820px){.pausegrid{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><div class="brand"><b>RSM</b> <i>Quiz</i> Live</div><div class="meta" id="meta"></div></header>
+  <main id="app"></main>
+</div>
+<div class="bar hidden" id="bar"></div>
+<div class="status" id="status"></div>
+<script>
+/* ======================= Konfiguration ======================= */
+const DEFAULT_TITLE = "Anhangsprüfung – Wissensquiz";
+const DEFAULT_QUESTIONS = [{"q": "Welche Funktion hat der Anhang vor allem?", "a": ["Bilanz und GuV erläutern", "Die GuV ersetzen", "Nur Kennzahlen wiederholen", "Die Steuerlast berechnen"], "t": 30, "c": [0], "e": "Informations- und Erläuterungsfunktion; Schulungskonzept S. 2.", "b": 1}, {"q": "Was ist bei einer Anhangsprüfung besonders wichtig?", "a": ["Nur vorhandene Texte lesen", "Auch fehlende Angaben suchen", "Nur den Vorjahresanhang prüfen", "Nur Beträge über 1 Mio. prüfen"], "t": 30, "c": [1], "e": "Beide Prüfrichtungen: vom Anhang zum Beleg und vom Sachverhalt zur Angabe.", "b": 1}, {"q": "Was ist ein typischer Disclosure Trigger?", "a": ["Ein neuer Darlehensvertrag", "Ein neues Firmenlogo", "Ein geänderter Briefkopf", "Eine interne Raumplanung"], "t": 30, "c": [0], "e": "Neue Verträge können Angaben zu Laufzeit und Sicherheiten auslösen.", "b": 1}, {"q": "Welche Quelle zeigt neue Organbeschlüsse?", "a": ["Gesellschafterprotokolle", "Kassenbericht", "Anlageninventur", "Lohnsteueranmeldung"], "t": 30, "c": [0], "e": "Protokolle können neue Sachverhalte und Angaben auslösen.", "b": 1}, {"q": "Welche Unterlage belegt Darlehenslaufzeiten am besten?", "a": ["Lohnjournal", "Darlehens- und Tilgungsplan", "Inventurprotokoll", "Kassenbuch"], "t": 30, "c": [1], "e": "Vertrag und Tilgungsplan enthalten Fälligkeiten und Konditionen.", "b": 1}, {"q": "Ein Darlehen ist grundschuldgesichert. Was prüfen?", "a": ["Nur die Zinszahlungen", "Betrag und Art der Sicherheit", "Nur den Darlehensgeber", "Nur den Buchungstext"], "t": 30, "c": [1], "e": "§ 285 Nr. 1 HGB betrifft u. a. gesicherte Verbindlichkeiten.", "b": 1}, {"q": "Was ist beim Anlagenspiegel abzustimmen?", "a": ["Nur die Überschrift", "Anfangsbestand und Bewegungen", "Nur die Nutzungsdauer", "Nur der Lagebericht"], "t": 30, "c": [1], "e": "Anfangsbestand, Zugänge, Abgänge und Abschreibungen sind nachzuvollziehen.", "b": 1}, {"q": "Was ist bei langfristigen Mietverträgen zu prüfen?", "a": ["Mögliche finanzielle Verpflichtungen", "Nur die Mietfläche", "Nur den Vertragsort", "Nur die Nebenkosten"], "t": 30, "c": [0], "e": "§ 285 Nr. 3a HGB kann sonstige finanzielle Verpflichtungen betreffen.", "b": 1}, {"q": "Was prüft man bei Bewertungsmethoden?", "a": ["Abgleich mit tatsächlicher Bilanzierung", "Nur Rechtschreibung", "Nur den Anhang des Vorjahres", "Nur die Überschriften"], "t": 30, "c": [0], "e": "Angegebene Methoden müssen zur tatsächlich angewandten Rechnungslegung passen.", "b": 1}, {"q": "Was ist bei Konzernanhängen zusätzlich wichtig?", "a": ["Konsolidierungskreis und Methoden", "Nur die Muttergesellschaft", "Nur Einzelabschlusskonten", "Nur das Organigramm"], "t": 30, "c": [0], "e": "Konzernweite Informationen und Veränderungen sind einzubeziehen.", "b": 1}, {"q": "Neues Bankdarlehen, Laufzeit 7 Jahre, durch Grundschuld gesichert", "a": ["Ja – Angabe prüfen", "Nein"], "t": 15, "c": [0], "e": "Verbindlichkeiten mit Restlaufzeit über 5 Jahre und gesicherte Verbindlichkeiten (§ 285 Nr. 1 HGB).", "b": 2}, {"q": "Neues Firmenlogo und neuer Briefkopf", "a": ["Ja – Angabe prüfen", "Nein"], "t": 15, "c": [1], "e": "Kein bilanzieller Sachverhalt – löst keine Anhangsangabe aus.", "b": 2}, {"q": "Wechsel der Abschreibungsmethode bei Maschinen", "a": ["Ja – Angabe prüfen", "Nein"], "t": 15, "c": [0], "e": "Abweichungen von Bilanzierungs- und Bewertungsmethoden sind anzugeben und zu begründen (§ 284 Abs. 2 Nr. 2 HGB).", "b": 2}, {"q": "Umzug der Kantine in ein anderes Stockwerk", "a": ["Ja – Angabe prüfen", "Nein"], "t": 15, "c": [1], "e": "Organisatorische Änderung ohne Bezug zu Bilanz oder GuV – keine Angabe.", "b": 2}, {"q": "Mietvertrag für ein Bürogebäude, 10 Jahre fest", "a": ["Ja – Angabe prüfen", "Nein"], "t": 15, "c": [0], "e": "Mögliche sonstige finanzielle Verpflichtungen (§ 285 Nr. 3a HGB), soweit für die Finanzlage von Bedeutung.", "b": 2}, {"q": "Bürgschaft für den Bankkredit einer Tochtergesellschaft", "a": ["Ja – Angabe prüfen", "Nein"], "t": 15, "c": [0], "e": "Haftungsverhältnis (§ 251 i. V. m. § 268 Abs. 7 HGB); gegenüber verbundenen Unternehmen gesondert anzugeben.", "b": 2}, {"q": "Neue Kaffeemaschine für die Teeküche", "a": ["Ja – Angabe prüfen", "Nein"], "t": 15, "c": [1], "e": "Unwesentlich – keine Anhangsangabe.", "b": 2}, {"q": "Die durchschnittliche Mitarbeiterzahl ist unverändert", "a": ["Ja – Angabe prüfen", "Nein"], "t": 15, "c": [0], "e": "Die Arbeitnehmerzahl ist jedes Jahr anzugeben, auch ohne Änderung (§ 285 Nr. 7 HGB; Erleichterungen nach § 288 HGB beachten).", "b": 2}, {"q": "Brand in der Produktionshalle zwei Wochen nach dem Bilanzstichtag", "a": ["Ja – Angabe prüfen", "Nein"], "t": 15, "c": [0], "e": "Vorgang von besonderer Bedeutung nach dem Stichtag – Nachtragsbericht (§ 285 Nr. 33 HGB; größenabhängige Erleichterungen beachten).", "b": 2}, {"q": "Wozu dient die Disclosure-Matrix?", "a": ["Trigger, Norm und Nachweis verbinden", "Nur das Layout abstimmen", "Nur die GuV gliedern", "Den Lagebericht ersetzen"], "t": 30, "c": [0], "e": "Sie verbindet Sachverhalt, Anwendbarkeit, Fundstelle und Prüfungsergebnis.", "b": 3}, {"q": "Ein Notes Auditor ist vollständig abgehakt. Was folgt?", "a": ["Die Prüfung ist automatisch fertig", "Fachliche Würdigung bleibt nötig", "Alle Angaben sind richtig", "Nachweise werden entbehrlich"], "t": 30, "c": [1], "e": "Eine Checkliste ersetzt keine Prüfung der Sachverhalte und Nachweise.", "b": 3}, {"q": "Was begründet „nicht anwendbar“ im Notes Auditor?", "a": ["Ein fehlender Beleg", "Eine sachbezogene Begründung", "Ein grünes Häkchen", "Die Vorjahresantwort allein"], "t": 30, "c": [1], "e": "Nichtanwendbarkeit ist anhand Rechtsform, Größenklasse und Sachverhalt zu begründen.", "b": 3}, {"q": "Was ist ein Fehler trotz vorhandener Anhangsangabe?", "a": ["Unkonkrete Standardformulierung", "Abgestimmter Zahlenwert", "Nachvollziehbare Erläuterung", "Passende Vertragsreferenz"], "t": 30, "c": [0], "e": "Eine formal vorhandene, aber inhaltlich leere Angabe kann unzureichend sein.", "b": 3}, {"q": "Was gehört in eine Prüfungsfeststellung?", "a": ["Beobachtung, Kriterium und Auswirkung", "Nur ein Kommentar", "Nur ein Screenshot", "Nur ein Ampelstatus"], "t": 30, "c": [0], "e": "Die Feststellung muss nachvollziehbar begründet und dokumentiert sein.", "b": 3}];
+const DEFAULT_BLOCK_TITLES = ["Einstiegsquiz","Trigger oder nicht?","Abschlussquiz"];
+const DEFAULT_TERMS = ["Disclosure Trigger","Notes Auditor","§ 285 Nr. 1","§ 285 Nr. 3a","Anlagenspiegel","Grundschuld","Tilgungsplan","Disclosure-Matrix","nicht anwendbar","Gesellschafterprotokoll","Bewertungsmethoden","Konsolidierungskreis","Standardformulierung","Prüfungsfeststellung","Restlaufzeit","Mietvertrag","Vollständigkeit","Vorjahresanhang","Nachweis","Wesentlichkeit","Größenklasse","Rechtsform","Haftungsverhältnisse","Fachliche Würdigung","Sicherheiten","Erläuterung"];
+const BINGO_BONUS = [500,300,200,100];
+// Übertragungswege. 1. Wahl: ntfy.sh über normales HTTPS. Rückfall: öffentliche MQTT-Dienste über WebSocket.
+const NTFY = "https://ntfy.sh";
+const BROKERS = ["wss://broker.hivemq.com:8884/mqtt","wss://broker.emqx.io:8084/mqtt","wss://mqtt.eclipseprojects.io:443/mqtt"];
+const NS = "rsmquizlive-v1-";
+const SHAPES = ["▲","◆","●","■"];
+const MQTT_LIB = "https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js";
+const SAVE_KEY = "rq_host_game";
+
+/* ======================= Hilfsfunktionen ======================= */
+const $ = s => document.querySelector(s);
+const app = $("#app");
+const params = new URLSearchParams(location.search);
+const NTFY_BASE = params.get("ntfy") || NTFY;
+const brokerParam = params.get("broker");
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function setStatus(ok,txt){const s=$("#status");s.className="status "+(ok?"ok":"bad");s.textContent=txt}
+function rid(n){const a="abcdefghijkmnpqrstuvwxyz23456789";let s="";for(const x of crypto.getRandomValues(new Uint8Array(n)))s+=a[x%a.length];return s}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const sstore={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
+const CONN_LOG=[];
+function renderQR(el,url,maxPx){const qr=qrcode(0,"M");qr.addData(url);qr.make();el.innerHTML=qr.createImgTag(Math.max(2,Math.floor(maxPx/(qr.getModuleCount()+8))),12)}
+
+/* ---------- Bingo-Karte: für jede Person + Runde gleich (Seed), 4x4 ---------- */
+function hashStr(s){let h=2166136261;for(const c of s){h^=c.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function bingoCard(terms,id,round){
+  let x=hashStr(id+"#"+round)||1;const rnd=()=>{x^=x<<13;x>>>=0;x^=x>>>17;x^=x<<5;x>>>=0;return x/4294967296};
+  const a=terms.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  return a.slice(0,16);
+}
+const LINES=(()=>{const L=[];for(let i=0;i<4;i++){L.push([0,1,2,3].map(j=>i*4+j));L.push([0,1,2,3].map(j=>j*4+i))}L.push([0,5,10,15]);L.push([3,6,9,12]);return L})();
+const hasLine=marks=>LINES.some(l=>l.every(i=>marks.includes(i)));
+
+/* ======================= Übertragung ======================= */
+// Kanal "s" = Spielleitung -> Teilnehmer, Kanal "u" = Teilnehmer -> Spielleitung
+function ntfyTransport(pin){
+  const url=ch=>NTFY_BASE+"/"+NS+pin+ch;
+  const subs=[];
+  function open(sub){
+    if(sub.es)sub.es.close();
+    const es=sub.es=new EventSource(url(sub.ch)+"/sse"+(sub.latest?"?since=latest":""));
+    es.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(x){return}if(d.event&&d.event!=="message")return;let m;try{m=JSON.parse(d.message)}catch(x){return}sub.fn(m)};
+    es.addEventListener("open",()=>setStatus(true,"Verbunden (HTTPS)"));
+    es.onerror=()=>setStatus(false,"Verbindung unterbrochen – verbinde neu …");
+    return es;
+  }
+  return {
+    kind:"n",
+    async pub(ch,obj,tries=4){
+      for(let i=0;i<tries;i++){
+        try{const r=await fetch(url(ch),{method:"POST",body:JSON.stringify(obj)});if(r.ok)return true;if(r.status!==429&&r.status<500)break}catch(e){}
+        await sleep(1500*(i+1));
+      }
+      setStatus(false,"Senden fehlgeschlagen – erneuter Versuch beim nächsten Schritt");return false;
+    },
+    on(ch,fn,opt={}){const sub={ch,fn,latest:!!opt.latest};subs.push(sub);return open(sub)},
+    reconnect(){subs.forEach(open)},
+    close(){subs.forEach(s=>s.es&&s.es.close())}
+  };
+}
+function loadScript(src){return new Promise((res,rej)=>{if(src===MQTT_LIB&&window.mqtt)return res();const s=document.createElement("script");s.src=src;s.onload=res;s.onerror=()=>rej(new Error("Laden fehlgeschlagen: "+src));document.head.appendChild(s)})}
+function mqttTransport(client,pin,idx){
+  const tp=ch=>NS+pin+"/"+ch, handlers={};
+  client.on("message",(t,buf)=>{const ch=t.split("/").pop();const s=buf.toString();if(!handlers[ch])return;if(!s){handlers[ch].forEach(f=>f(null));return}let m;try{m=JSON.parse(s)}catch(e){return}handlers[ch].forEach(f=>f(m))});
+  client.on("connect",()=>{Object.keys(handlers).forEach(ch=>client.subscribe(tp(ch),{qos:1}))});
+  return {
+    kind:"m",idx,
+    async pub(ch,obj){client.publish(tp(ch),obj===null?"":JSON.stringify(obj),{qos:1,retain:ch==="s"});return true},
+    on(ch,fn){(handlers[ch]=handlers[ch]||[]).push(fn);client.subscribe(tp(ch),{qos:1})},
+    reconnect(){if(!client.connected)client.reconnect()},
+    close(){try{client.publish(tp("s"),"",{retain:true});client.end()}catch(e){}}
+  };
+}
+async function mqttConnect(pin,startIdx){
+  try{await loadScript(MQTT_LIB)}catch(e){CONN_LOG.push("MQTT-Bibliothek ✖");return null}
+  const list=brokerParam?[brokerParam]:BROKERS;
+  for(let i=startIdx||0;i<list.length;i++){
+    const url=list[i];setStatus(false,"Verbinde (WebSocket) …");
+    const c=await new Promise(res=>{const c=mqtt.connect(url,{clientId:"rq_"+rid(10),clean:true,reconnectPeriod:2000,connectTimeout:6000,keepalive:30});const t=setTimeout(()=>{c.end(true);res(null)},7000);c.once("connect",()=>{clearTimeout(t);res(c)});c.on("error",()=>{})});
+    if(c){setStatus(true,"Verbunden (WebSocket)");c.on("offline",()=>setStatus(false,"Verbindung unterbrochen – verbinde neu …"));c.on("connect",()=>setStatus(true,"Verbunden (WebSocket)"));return mqttTransport(c,pin,i)}
+    CONN_LOG.push(url.replace(/^wss:\/\//,"").replace(/\/mqtt$/,"")+" ✖");
+  }
+  return null;
+}
+async function hostConnect(pin,onUp,prefer){
+  if(!brokerParam&&prefer!=="m"){
+    setStatus(false,"Verbinde (HTTPS) …");
+    const T=ntfyTransport(pin), probe=rid(6), resume=prefer==="n";
+    const ok=await new Promise(res=>{
+      const t=setTimeout(()=>res(false),resume?30000:9000);let sent=false;
+      const es=T.on("u",m=>{if(m&&m.k==="probe"&&m.p===probe){clearTimeout(t);res(true)}else onUp(m)});
+      const send=()=>{if(!sent){sent=true;T.pub("u",{k:"probe",p:probe},resume?5:2).then(r=>{if(!r){clearTimeout(t);res(false)}})}};
+      es.addEventListener("open",send);setTimeout(send,2500);
+    });
+    if(ok){setStatus(true,"Verbunden (HTTPS)");return T}
+    T.close();CONN_LOG.push("ntfy.sh (HTTPS) ✖");
+    if(prefer==="n")return null;   // fortgesetztes HTTPS-Spiel: Handys hängen an HTTPS, kein Wechsel
+  }
+  const T=await mqttConnect(pin,0);if(T)T.on("u",onUp);return T;
+}
+
+/* ============================================================== */
+/* ============================ HOST ============================ */
+/* ============================================================== */
+const H = {
+  title:DEFAULT_TITLE, questions:DEFAULT_QUESTIONS.slice(), blockTitles:DEFAULT_BLOCK_TITLES.slice(), terms:DEFAULT_TERMS.slice(),
+  pin:null, T:null, players:{},
+  phase:"setup", qi:-1, block:0, nextQi:0, qStart:0, timerInt:null, pubT:null, seq:0,
+  bingoRound:0, bingoWinners:[], afterBingo:"lobby"
+};
+const blocksOf=qs=>[...new Set(qs.map(q=>q.b||1))].sort((a,b)=>a-b);
+const blockTitle=b=>H.blockTitles[b-1]||("Block "+b);
+function blockInfo(b){const bl=blocksOf(H.questions);return {idx:bl.indexOf(b)+1,total:bl.length,next:bl[bl.indexOf(b)+1]}}
+
+function saveGame(){
+  if(!H.pin||H.phase==="setup")return;
+  if(H.phase==="end"){store.del(SAVE_KEY);return}
+  store.set(SAVE_KEY,{ts:Date.now(),pin:H.pin,kind:H.T&&H.T.kind,title:H.title,questions:H.questions,blockTitles:H.blockTitles,terms:H.terms,players:H.players,qi:H.qi,phase:H.phase,block:H.block,nextQi:H.nextQi,seq:H.seq,bingoRound:H.bingoRound,bingoWinners:H.bingoWinners});
+}
+
+function hostSetup(){
+  H.phase="setup";
+  $("#meta").textContent="";
+  const saved=store.get(SAVE_KEY);
+  const canResume=saved&&saved.pin&&Date.now()-saved.ts<12*3600e3;
+  const bl=blocksOf(H.questions);
+  app.innerHTML=`
+  ${canResume?`<div class="card setup resume"><b>Laufendes Spiel gefunden</b> – PIN ${esc(saved.pin)}, ${Object.keys(saved.players||{}).length} Teilnehmer, zuletzt ${new Date(saved.ts).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})} Uhr.
+     <div class="row" style="justify-content:flex-start;margin-top:10px"><button class="btn green small" id="resume">Spiel fortsetzen</button><button class="btn grey small" id="discard">Verwerfen</button></div></div>`:""}
+  <h1>${esc(H.title)}</h1>
+  <div class="card setup">
+    <label>Titel</label>
+    <input type="text" id="ttl" value="${esc(H.title)}">
+    <label>Fragen</label>
+    <p id="qinfo"></p>
+    <div class="row" style="justify-content:flex-start">
+      <button class="btn grey small" id="upl">Andere Excel laden</button>
+      <button class="btn grey small" id="rst">Standardfragen</button>
+      <input type="file" id="file" accept=".xlsx,.xls" class="hidden">
+    </div>
+    <p class="err" id="ferr" style="color:var(--red)"></p>
+    <details><summary>Blocktitel und Bingo-Begriffe anpassen</summary>
+      <label>Blocktitel (eine Zeile pro Block)</label>
+      <textarea id="btl" rows="${Math.max(3,bl.length)}">${esc(H.blockTitles.join("\n"))}</textarea>
+      <label>Bingo-Begriffe (eine Zeile pro Begriff, mindestens 16)</label>
+      <textarea id="trm" rows="6">${esc(H.terms.join("\n"))}</textarea>
+    </details>
+    <div class="row" style="margin-top:14px"><button class="btn green" id="go">Spiel erstellen</button></div>
+    <div class="note">Ablauf: Begrüßung → Einstiegsquiz → Theorie 1 mit Anhang-Bingo → „Trigger oder nicht?“ → Theorie 2, Pause, Fallstudie, Ergebnisse → Abschlussquiz &amp; Siegerehrung. Punkte zählen über den ganzen Tag. Dieses Fenster zwischendurch offen lassen.<br>
+    Excel-Format: Blatt 1 = Question | Answer 1–4 | Time limit (sec) | Correct answer(s) | Block (optional). Blatt 2 Spalte C = Begründung (optional).<br>
+    Hinweis: Die Übertragung läuft über einen öffentlichen, kostenlosen Dienst. Bitte keine Mandantendaten verwenden.</div>
+  </div>`;
+  $("#qinfo").textContent=`${H.questions.length} Fragen in ${bl.length} Block/Blöcken (${bl.map(b=>H.questions.filter(q=>(q.b||1)===b).length).join(" / ")} Fragen)`;
+  $("#ttl").oninput=e=>H.title=e.target.value;
+  $("#btl").oninput=e=>H.blockTitles=e.target.value.split("\n").map(s=>s.trim());
+  $("#trm").oninput=e=>H.terms=[...new Set(e.target.value.split("\n").map(s=>s.trim()).filter(Boolean))];
+  $("#rst").onclick=()=>{H.questions=DEFAULT_QUESTIONS.slice();H.title=DEFAULT_TITLE;H.blockTitles=DEFAULT_BLOCK_TITLES.slice();H.terms=DEFAULT_TERMS.slice();hostSetup()};
+  $("#upl").onclick=()=>$("#file").click();
+  $("#file").onchange=async e=>{
+    const f=e.target.files[0];if(!f)return;
+    try{
+      await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");
+      const r=parseWorkbook(XLSX.read(await f.arrayBuffer(),{type:"array"}));
+      if(!r.qs.length)throw new Error("Keine gültigen Fragen gefunden.");
+      H.questions=r.qs;H.blockTitles=r.titles;if(r.terms.length>=16)H.terms=r.terms;hostSetup();
+    }catch(err){$("#ferr").textContent="Fehler beim Einlesen: "+err.message}
+  };
+  $("#go").onclick=()=>{if(H.terms.length<16){$("#ferr").textContent="Bitte mindestens 16 Bingo-Begriffe angeben.";return}hostCreate()};
+  if(canResume){$("#resume").onclick=()=>hostResume(saved);$("#discard").onclick=()=>{store.del(SAVE_KEY);hostSetup()}}
+}
+function parseWorkbook(wb){
+  const sheet=n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:""});
+  const rows=sheet(wb.SheetNames[0]);
+  let h=rows.findIndex(r=>r.some(c=>/question|frage/i.test(String(c)))), qc=0, bc=-1;
+  if(h<0)h=0;else{qc=rows[h].findIndex(c=>/question|frage/i.test(String(c)));bc=rows[h].findIndex(c=>/^\s*block\s*$/i.test(String(c)))}
+  const expl={};let titles=[],terms=[];
+  for(const name of wb.SheetNames.slice(1)){
+    const r=sheet(name);
+    if(/bingo/i.test(name)){terms=r.slice(1).map(x=>String(x[0]).trim()).filter(Boolean);continue}
+    if(/block/i.test(name)){r.slice(1).forEach(x=>{const n=parseInt(x[0]);if(n&&x[1])titles[n-1]=String(x[1]).trim()});continue}
+    if(!Object.keys(expl).length)r.slice(1).forEach(x=>{const n=parseInt(x[0]);if(n&&x[2])expl[n]=String(x[2])});
+  }
+  const out=[];let n=0;
+  for(const r of rows.slice(h+1)){
+    const q=String(r[qc]).trim();if(!q)continue;
+    const a=[1,2,3,4].map(i=>String(r[qc+i]).trim());
+    const t=parseInt(r[qc+5])||30;
+    const c=String(r[qc+6]).split(/[,;\s]+/).map(x=>parseInt(x)-1).filter(x=>x>=0&&x<4&&a[x]);
+    const ans=a.filter(Boolean);if(ans.length<2||!c.length)continue;
+    n++;
+    const map=[];let m=0;a.forEach((x,i)=>{if(x)map[i]=m++});
+    const b=bc>=0?(parseInt(r[bc])||1):1;
+    out.push({q,a:ans,t:Math.min(Math.max(t,5),240),c:c.map(i=>map[i]),e:expl[n]||"",b});
+  }
+  out.sort((x,y)=>x.b-y.b);   // stabil: Reihenfolge innerhalb eines Blocks bleibt
+  return {qs:out,titles:titles.map(x=>x||""),terms:[...new Set(terms)]};
+}
+
+async function hostCreate(){
+  H.pin=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
+  H.players={};H.qi=-1;H.nextQi=0;H.block=0;H.seq=0;H.bingoRound=0;H.bingoWinners=[];CONN_LOG.length=0;
+  app.innerHTML=`<h2>Verbinde …</h2><p class="sub">Teste Übertragungswege (bis ca. 30 Sekunden)</p>`;
+  H.T=await hostConnect(H.pin,hostOnMsg);
+  if(!H.T){app.innerHTML=`<h2>Keine Verbindung möglich</h2><p class="sub">Aus diesem Netzwerk ist keiner der kostenlosen Dienste erreichbar (Firewall/Proxy).</p><p class="sub" style="font-size:14px">Getestet: ${esc(CONN_LOG.join(" · "))}</p><button class="btn" id="bk">Zurück</button>`;$("#bk").onclick=hostSetup;return}
+  hostLobby();
+}
+async function hostResume(s){
+  Object.assign(H,{title:s.title,questions:s.questions,blockTitles:s.blockTitles||DEFAULT_BLOCK_TITLES.slice(),terms:s.terms||DEFAULT_TERMS.slice(),pin:s.pin,players:s.players||{},qi:s.qi,block:s.block,nextQi:s.nextQi,seq:(s.seq||0)+5,bingoRound:s.bingoRound||0,bingoWinners:s.bingoWinners||[]});
+  app.innerHTML=`<h2>Verbinde …</h2>`;CONN_LOG.length=0;
+  H.T=await hostConnect(H.pin,hostOnMsg,s.kind);
+  if(!H.T){app.innerHTML=`<h2>Verbindung gerade nicht möglich</h2><p class="sub">Der Spielstand ist gespeichert. Bitte kurz warten und erneut auf „Spiel fortsetzen“ klicken.</p><button class="btn" id="bk">Zurück</button>`;$("#bk").onclick=hostSetup;return}
+  // Eine unterbrochene Frage wird wiederholt
+  if(s.phase==="question"){Object.values(H.players).forEach(p=>{delete p.answers[H.qi]});H.nextQi=H.qi}
+  else if(["reveal","board"].includes(s.phase))H.nextQi=H.qi+1;
+  if(s.phase==="lobby"||(s.phase==="bingo"&&s.qi<0))return hostLobby();
+  if(H.nextQi>=H.questions.length)return hostEnd();
+  hostPause(true);
+}
+function joinURL(){
+  const u=new URL(location.href);u.search="";u.hash="";u.searchParams.set("join",H.pin);
+  if(H.T.kind==="m"){if(brokerParam)u.searchParams.set("broker",brokerParam);else u.searchParams.set("b",H.T.idx)}
+  else if(params.get("ntfy"))u.searchParams.set("ntfy",params.get("ntfy"));
+  return u.toString();
+}
+function hostOnMsg(m){
+  if(!m||typeof m.id!=="string"||m.id.length>20)return;
+  if(m.k==="join"){
+    let name=String(m.name||"").trim().slice(0,20)||"Spieler";
+    if(!H.players[m.id]){
+      const names=new Set(Object.values(H.players).map(p=>p.name));let base=name,k=2;while(names.has(name))name=base+" "+(k++);
+      H.players[m.id]={name,score:0,answers:{},bonus:0};
+      if(["lobby","pause","bingo"].includes(H.phase))renderPlayers();
+    }
+    schedulePub();
+  } else if(m.k==="ans"){
+    if(H.phase!=="question"||m.q!==H.qi)return;
+    const p=H.players[m.id];if(!p||p.answers[H.qi])return;
+    const a=parseInt(m.a),Q=H.questions[H.qi];if(!(a>=0&&a<Q.a.length))return;
+    const ms=Date.now()-H.qStart,lim=Q.t*1000;if(ms>lim+3000)return;
+    const ok=Q.c.includes(a);
+    p.answers[H.qi]={a,ms,pts:ok?Math.round(1000*(1-Math.min(ms,lim)/lim/2)):0,ok};
+    const n=Object.values(H.players).filter(x=>x.answers[H.qi]).length;
+    const el=$("#acnt");if(el)el.textContent=n;
+    if(n>=Object.keys(H.players).length)setTimeout(hostReveal,400);
+  } else if(m.k==="bingo"){
+    if(H.phase!=="bingo"||m.round!==H.bingoRound)return;
+    const p=H.players[m.id];if(!p||H.bingoWinners.some(w=>w[0]===m.id))return;
+    const marks=Array.isArray(m.marks)?m.marks.filter(i=>Number.isInteger(i)&&i>=0&&i<16):[];
+    if(!hasLine(marks))return;
+    const place=H.bingoWinners.length+1,bonus=BINGO_BONUS[Math.min(place,BINGO_BONUS.length)-1];
+    p.score+=bonus;p.bonus=(p.bonus||0)+bonus;
+    H.bingoWinners.push([m.id,p.name,place,bonus]);
+    renderBingoWinners();pubState();
+  }
+}
+function schedulePub(){if(H.pubT)return;H.pubT=setTimeout(()=>{H.pubT=null;pubState()},2000)}
+function ranking(){return Object.entries(H.players).map(([id,p])=>({id,...p})).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name))}
+// Sicherheitsnetz: Stand regelmäßig erneut senden (falls eine Meldung verloren ging)
+setInterval(()=>{if(H.T&&H.phase!=="setup"&&H.phase!=="question"&&Date.now()-(H.lastPub||0)>20000)pubState()},5000);
+async function pubState(){
+  if(!H.T)return;
+  H.lastPub=Date.now();
+  saveGame();
+  const Q=H.questions[H.qi];
+  const s={k:"state",seq:++H.seq,phase:H.phase,title:H.title,qi:H.qi,total:H.questions.length,n:Object.keys(H.players).length,block:H.block,bt:blockTitle(H.block),bi:H.block?blockInfo(H.block):null};
+  if(["lobby","pause","bingo"].includes(H.phase))s.players=Object.keys(H.players).slice(-150);
+  if(H.phase==="question"){s.qs=H.qStart;s.q=Q.q;s.a=Q.a;s.left=Math.max(0,Math.round((Q.t*1000-(Date.now()-H.qStart))/1000));s.nr=H.qi-H.questions.findIndex(x=>(x.b||1)===H.block)+1;s.of=H.questions.filter(x=>(x.b||1)===H.block).length}
+  if(H.phase==="intro"){s.of=H.questions.filter(x=>(x.b||1)===H.block).length}
+  if(H.phase==="bingo"){s.terms=H.terms;s.round=H.bingoRound;s.win=H.bingoWinners.map(w=>[w[0],w[2],w[3]])}
+  if(["reveal","board","pause","bingo","end"].includes(H.phase)&&H.qi>=0||H.phase==="bingo"){
+    if(Q&&H.phase==="reveal"){s.a=Q.a;s.c=Q.c}
+    const r=ranking().map((p,i)=>{const a=p.answers[H.qi];return [p.id,p.score,i+1,a?a.pts:0,a?(a.ok?1:0):-1]});
+    const full=JSON.stringify(Object.assign({r},s));
+    if(full.length<3600)s.r=r;
+    else for(let i=0;i<r.length;i+=60)await H.T.pub("s",{k:"res",qi:H.qi,r:r.slice(i,i+60)});
+  }
+  await H.T.pub("s",s);
+}
+
+function qrBox(big){
+  const url=joinURL();
+  return `<div class="qrbox ${big?"":"small"}"><div id="qr"></div><div class="pinlbl">Spiel-PIN</div><div class="pin">${H.pin}</div>${big?`<div class="url">${esc(url)}</div>`:""}
+    ${location.protocol==="file:"?'<p class="err" style="color:var(--red)">Achtung: Seite ist lokal geöffnet (file://). Handys können den Link nicht öffnen – bitte über die Web-Adresse (GitHub Pages) aufrufen.</p>':""}</div>`;
+}
+function hostLobby(){
+  H.phase="lobby";H.afterBingo="lobby";
+  const first=blocksOf(H.questions)[0];
+  $("#meta").textContent=H.title;
+  app.innerHTML=`
+  <div class="lobby">
+    ${qrBox(true)}
+    <div>
+      <h1>${esc(H.title)}</h1>
+      <p class="sub" style="margin-top:8px">QR-Code scannen, Namen eingeben – fertig. ${H.questions.length} Fragen in ${blocksOf(H.questions).length} Blöcken.</p>
+      <div class="row" style="justify-content:flex-start;margin-top:22px;gap:20px">
+        <div><div class="count" id="pc">0</div><div class="sub">Teilnehmer</div></div>
+        <button class="btn green" id="start" disabled>Block 1 starten ▶</button>
+        <button class="btn grey" id="bingo">Bingo starten</button>
+      </div>
+      <div class="players" id="plist"></div>
+    </div>
+  </div>`;
+  renderQR($("#qr"),joinURL(),Math.min(340,Math.floor(window.innerHeight*0.45)));
+  $("#start").onclick=()=>hostIntro(first);
+  $("#bingo").onclick=hostBingo;
+  renderPlayers();pubState();
+}
+function renderPlayers(){
+  const pc=$("#pc");if(pc)pc.textContent=Object.keys(H.players).length;
+  const st=$("#start");if(st&&H.phase==="lobby")st.disabled=!Object.keys(H.players).length;
+  const l=$("#plist");if(l)l.innerHTML=Object.values(H.players).map(p=>`<div class="chip">${esc(p.name)}</div>`).join("");
+}
+function hostIntro(b){
+  clearTimeout(H.pubT);H.pubT=null;
+  H.phase="intro";H.block=b;
+  const bi=blockInfo(b),n=H.questions.filter(q=>(q.b||1)===b).length;
+  $("#meta").textContent=`PIN ${H.pin} · ${Object.keys(H.players).length} Teilnehmer`;
+  app.innerHTML=`<div class="blocktag">Spielblock ${bi.idx} von ${bi.total}</div><h1 class="blockh">${esc(blockTitle(b))}</h1><p class="sub">${n} Fragen · Punkte zählen weiter</p>
+    <div class="foot"><button class="btn green" id="go">Los geht's ▶</button></div>`;
+  $("#go").onclick=()=>hostQuestion(H.questions.findIndex(q=>(q.b||1)===b));
+  pubState();
+}
+function hostQuestion(i){
+  clearTimeout(H.pubT);H.pubT=null;
+  H.qi=i;H.phase="question";H.qStart=Date.now();H.block=H.questions[i].b||1;
+  const Q=H.questions[i],inBlock=H.questions.filter(q=>(q.b||1)===H.block),nr=i-H.questions.indexOf(inBlock[0])+1;
+  $("#meta").textContent=`PIN ${H.pin} · ${Object.keys(H.players).length} Teilnehmer`;
+  app.innerHTML=`
+    <div class="qhead"><span>Block ${blockInfo(H.block).idx} · Frage ${nr} / ${inBlock.length}</span><span>${esc(blockTitle(H.block))}</span></div>
+    <div class="qtext">${esc(Q.q)}</div>
+    <div class="timerwrap">
+      <div class="timer" id="tm">${Q.t}</div>
+      <div class="anscount"><div class="n" id="acnt">0</div><div class="l">Antworten</div></div>
+      <button class="btn grey small" id="skip">Auflösen</button>
+    </div>
+    <div class="answers">${Q.a.map((a,k)=>`<div class="ans c${k}"><span class="shape">${SHAPES[k]}</span><span>${esc(a)}</span></div>`).join("")}</div>`;
+  $("#skip").onclick=hostReveal;
+  const bar=$("#bar");bar.classList.remove("hidden");bar.style.width="100%";
+  clearInterval(H.timerInt);
+  H.timerInt=setInterval(()=>{
+    const left=Q.t*1000-(Date.now()-H.qStart),tm=$("#tm");if(!tm)return;
+    tm.textContent=Math.max(0,Math.ceil(left/1000));tm.classList.toggle("warn",left<5500);
+    bar.style.width=Math.max(0,left/(Q.t*1000)*100)+"%";
+    if(left<=0)hostReveal();
+  },200);
+  pubState();
+}
+function hostReveal(){
+  if(H.phase!=="question")return;
+  clearInterval(H.timerInt);$("#bar").classList.add("hidden");
+  H.phase="reveal";H.nextQi=H.qi+1;
+  const Q=H.questions[H.qi],dist=Q.a.map(()=>0);
+  for(const p of Object.values(H.players)){const a=p.answers[H.qi];if(a){dist[a.a]++;p.score+=a.pts}}
+  const next=H.questions[H.qi+1],sameBlock=next&&(next.b||1)===H.block;
+  app.innerHTML=`
+    <div class="qhead"><span>Block ${blockInfo(H.block).idx}</span><span>${esc(blockTitle(H.block))}</span></div>
+    <div class="qtext">${esc(Q.q)}</div>
+    <div class="answers">${Q.a.map((a,k)=>`<div class="ans c${k} ${Q.c.includes(k)?"":"dim"}"><span class="shape">${SHAPES[k]}</span><span>${esc(a)}</span>${Q.c.includes(k)?'<span class="tick">✔</span>':''}<span class="cnt">${dist[k]}</span></div>`).join("")}</div>
+    ${Q.e?`<div class="expl"><b>Begründung:</b> ${esc(Q.e)}</div>`:""}
+    <div class="foot"><button class="btn" id="nx">${sameBlock?"Zwischenstand":next?"Block-Ende":"Endergebnis"}</button></div>`;
+  $("#nx").onclick=()=>sameBlock?hostBoard():next?hostPause():hostEnd();
+  pubState();
+}
+function lbRows(r,withGain){return r.map((p,i)=>{const a=p.answers[H.qi];return `<div class="lbrow"><span class="rk">${i+1}.</span><span class="nm">${esc(p.name)}</span>${withGain&&a&&a.pts?`<span class="gn">+${a.pts}</span>`:""}<span>${p.score}</span></div>`}).join("")||'<p class="sub">Noch keine Punkte.</p>'}
+function hostBoard(){
+  H.phase="board";
+  app.innerHTML=`<h2>Zwischenstand</h2><div class="lb">${lbRows(ranking().slice(0,5),true)}</div>
+    <div class="foot"><button class="btn green" id="nx">Nächste Frage ▶</button></div>`;
+  $("#nx").onclick=()=>hostQuestion(H.qi+1);
+  pubState();
+}
+function hostPause(resumed){
+  clearTimeout(H.pubT);H.pubT=null;
+  H.phase="pause";H.afterBingo="pause";
+  const nextQ=H.questions[H.nextQi],nb=nextQ?(nextQ.b||1):null;
+  const sameBlock=resumed&&nextQ&&H.qi>=0&&(H.questions[Math.max(0,H.nextQi-1)].b||1)===nb&&H.nextQi>H.questions.findIndex(q=>(q.b||1)===nb);
+  const done=H.block?blockInfo(H.block):null;
+  $("#meta").textContent=`PIN ${H.pin} · ${Object.keys(H.players).length} Teilnehmer`;
+  app.innerHTML=`
+  <div class="lobby pausegrid">
+    <div>
+      ${resumed?'<div class="blocktag">Spiel fortgesetzt</div>':done?`<div class="blocktag">Block ${done.idx} von ${done.total} geschafft</div>`:""}
+      <h2 style="margin:10px 0 14px">Zwischenstand – weiter im Programm</h2>
+      <div class="lb">${lbRows(ranking().slice(0,5),false)}</div>
+      <div class="row" style="justify-content:flex-start;margin-top:22px">
+        ${nextQ?`<button class="btn green" id="nx">${sameBlock?"Weiter mit der nächsten Frage ▶":`Block ${blockInfo(nb).idx} starten: ${esc(blockTitle(nb))} ▶`}</button>`:`<button class="btn" id="end">Endergebnis</button>`}
+        <button class="btn grey" id="bingo">Bingo starten</button>
+      </div>
+      <p class="sub" style="margin-top:12px;font-size:15px">Tipp: Dieses Fenster offen lassen und zur Präsentation wechseln. Die Handys zeigen „Pause“ und warten.</p>
+    </div>
+    <div>${qrBox(false)}<div class="sub" style="text-align:center;margin-top:8px">Nachzügler können jederzeit beitreten · <span id="pc">${Object.keys(H.players).length}</span> Teilnehmer</div></div>
+  </div>`;
+  renderQR($("#qr"),joinURL(),200);
+  if(nextQ)$("#nx").onclick=()=>sameBlock?hostQuestion(H.nextQi):hostIntro(nb);else $("#end").onclick=hostEnd;
+  $("#bingo").onclick=hostBingo;
+  pubState();
+}
+function hostBingo(){
+  clearTimeout(H.pubT);H.pubT=null;
+  H.phase="bingo";H.bingoRound++;H.bingoWinners=[];
+  app.innerHTML=`
+  <div class="lobby pausegrid">
+    <div>
+      <div class="blocktag">Bingo-Runde ${H.bingoRound}</div>
+      <h1 class="blockh">Anhang-Bingo läuft</h1>
+      <p class="sub">Jeder hat eine eigene 4×4-Karte auf dem Handy. Fällt ein Begriff in der Theorie, wird er angetippt. Wer zuerst eine Reihe voll hat (waagerecht, senkrecht oder diagonal), drückt <b>BINGO!</b></p>
+      <p class="sub" style="margin-top:8px">Bonus: ${BINGO_BONUS.map((b,i)=>(i+1)+". Platz +"+b).join(" · ")} Punkte</p>
+      <h2 style="margin:22px 0 10px">Gewinner</h2>
+      <div class="lb" id="bw"></div>
+      <div class="row" style="justify-content:flex-start;margin-top:22px"><button class="btn" id="stop">Bingo beenden</button></div>
+    </div>
+    <div>${qrBox(false)}<div class="sub" style="text-align:center;margin-top:8px"><span id="pc">${Object.keys(H.players).length}</span> Teilnehmer</div></div>
+  </div>`;
+  renderQR($("#qr"),joinURL(),200);
+  $("#stop").onclick=()=>H.afterBingo==="lobby"?hostLobby():hostPause();
+  renderBingoWinners();pubState();
+}
+function renderBingoWinners(){
+  const el=$("#bw");if(!el)return;
+  el.innerHTML=H.bingoWinners.map(w=>`<div class="lbrow"><span class="rk">${w[2]}.</span><span class="nm">${esc(w[1])}</span><span class="gn">+${w[3]}</span></div>`).join("")||'<p class="sub">Noch niemand – Ohren auf!</p>';
+}
+function hostEnd(){
+  clearTimeout(H.pubT);H.pubT=null;
+  H.phase="end";
+  const r=ranking();
+  const pod=[1,0,2].map(i=>r[i]?`<div class="pod p${i+1}"><div class="nm">${esc(r[i].name)}</div><div class="pt">${r[i].score} Punkte</div><div class="blk">${i+1}</div></div>`:"").join("");
+  app.innerHTML=`<h1>🏆 Endergebnis</h1>
+    <div class="podium">${pod}</div>
+    <div class="lb" style="margin-top:10px">${r.slice(3,10).map((p,i)=>`<div class="lbrow"><span class="rk">${i+4}.</span><span class="nm">${esc(p.name)}</span><span>${p.score}</span></div>`).join("")}</div>
+    <div class="foot"><button class="btn grey" id="csv">Ergebnisse als CSV</button><button class="btn" id="again">Neues Spiel</button></div>`;
+  $("#csv").onclick=exportCSV;
+  $("#again").onclick=()=>{if(H.T)H.T.close();H.T=null;store.del(SAVE_KEY);hostSetup()};
+  pubState();
+}
+function exportCSV(){
+  const r=ranking();
+  const lines=[["Rang","Name","Punkte","davon Bingo","Richtig"].concat(H.questions.map((_,i)=>"F"+(i+1))).join(";")];
+  r.forEach((p,i)=>{
+    const ok=Object.values(p.answers).filter(a=>a.ok).length;
+    lines.push([i+1,'"'+p.name.replace(/"/g,'""')+'"',p.score,p.bonus||0,ok].concat(H.questions.map((_,q)=>{const a=p.answers[q];return a?(a.ok?"richtig":"falsch"):"-"})).join(";"));
+  });
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download="Quiz_Ergebnisse_"+H.pin+".csv";a.click();
+}
+
+/* ============================================================== */
+/* =========================== PLAYER =========================== */
+/* ============================================================== */
+const P={pin:null,T:null,id:null,name:null,state:null,res:{},answered:{},lastKey:"",cd:null,seq:0,bingoSent:{}};
+
+function playerEnter(prefPin){
+  document.body.classList.add("player");
+  app.innerHTML=`
+    <h2>Mitspielen</h2>
+    <div class="card" style="width:min(420px,100%);display:flex;flex-direction:column;gap:12px">
+      <input type="tel" id="pin" placeholder="Spiel-PIN" maxlength="6" value="${esc(prefPin||"")}" ${prefPin?"readonly":""}>
+      <input type="text" id="nm" placeholder="Dein Name" maxlength="20" autocomplete="off">
+      <button class="btn green" id="jb">Beitreten</button>
+      <div class="err" id="jerr" style="color:var(--red)"></div>
+    </div>`;
+  const s=store.get("rq_name");if(s)$("#nm").value=s;
+  (prefPin?$("#nm"):$("#pin")).focus();
+  const go=()=>{
+    const pin=$("#pin").value.trim(),nm=$("#nm").value.trim();
+    if(!/^\d{6}$/.test(pin)){$("#jerr").textContent="Bitte 6-stellige PIN eingeben.";return}
+    if(!nm){$("#jerr").textContent="Bitte Namen eingeben.";return}
+    playerJoin(pin,nm);
+  };
+  $("#jb").onclick=go;$("#nm").onkeydown=e=>{if(e.key==="Enter")go()};
+  // Nach Neuladen (z. B. Handy war gesperrt) automatisch wieder beitreten
+  if(prefPin&&s&&store.get("rq_id_"+prefPin))playerJoin(prefPin,s);
+}
+async function playerJoin(pin,name){
+  P.pin=pin;P.name=name;
+  store.set("rq_name",name);P.id=store.get("rq_id_"+pin);
+  if(!P.id){P.id=rid(8);store.set("rq_id_"+pin,P.id)}
+  app.innerHTML=`<h2>Verbinde …</h2>`;
+  if(params.has("b")||brokerParam){
+    P.T=await mqttConnect(pin,parseInt(params.get("b"))||0);
+    if(!P.T){app.innerHTML=`<h2>Keine Verbindung</h2><p class="sub">Bitte mobile Daten statt Firmen-WLAN nutzen und neu laden.</p>`;return}
+    P.T.on("s",onState);
+  } else {P.T=ntfyTransport(pin);P.T.on("s",onState,{latest:true})}
+  await P.T.pub("u",{k:"join",id:P.id,name:P.name});
+  // Handy war gesperrt / Tab im Hintergrund: beim Zurückkommen neu verbinden und Stand holen
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&P.T){P.T.reconnect();P.T.pub("u",{k:"join",id:P.id,name:P.name},2)}});
+  setTimeout(()=>{if(!P.state)app.innerHTML=`<h2>Spiel nicht gefunden</h2><p class="sub">PIN ${esc(pin)} ist nicht aktiv oder die Verbindung ist gestört.</p><button class="btn" onclick="location.reload()">Erneut versuchen</button>`},10000);
+}
+function onState(m){
+  if(m===null){P.state=null;playerRender();return}
+  if(!m)return;
+  if(m.k==="res"){const t=P.res[m.qi]=P.res[m.qi]||{};(m.r||[]).forEach(e=>t[e[0]]=e);if(P.state&&P.state.qi===m.qi){P.lastKey="";playerRender()}return}
+  if(m.k!=="state"||(m.seq&&m.seq<P.seq&&P.seq-m.seq<1000))return;
+  P.seq=m.seq||0;
+  if(m.r){const t=P.res[m.qi]={};m.r.forEach(e=>t[e[0]]=e)}
+  P.state=m;playerRender();
+}
+function meLine(me){return me?`<p class="pscore">Platz ${me[2]} · ${me[1]} Punkte</p>`:""}
+function playerRender(){
+  const s=P.state;
+  if(!s){app.innerHTML=`<h2>Spiel beendet</h2><p class="sub">Danke fürs Mitmachen!</p>`;return}
+  $("#meta").textContent=P.name;
+  const me=(P.res[s.qi]||{})[P.id];
+  const listed=(s.players||[]).includes(P.id)||(s.players||[]).length>=150;
+  if(s.phase==="bingo")return renderBingo(s,me);
+  document.body.classList.remove("bingo-mode");
+  if(s.phase==="lobby"){
+    const key="lobby"+listed;if(P.lastKey===key)return;P.lastKey=key;
+    app.innerHTML=listed?`<div class="big">✔</div><h2>Du bist dabei!</h2><p class="sub">Warte auf den Start …</p><p class="pscore">${esc(P.name)}</p>`:`<div class="big">⏳</div><h2>Trete bei …</h2>`;
+    return;
+  }
+  const key=s.phase+":"+s.qi+":"+s.block+":"+(s.qs||"")+":"+(me?me.join():"");
+  if(P.lastKey===key)return;P.lastKey=key;
+  clearInterval(P.cd);
+  document.body.classList.remove("result-ok","result-bad");
+  if(s.phase==="intro"){
+    app.innerHTML=`<div class="blocktag">Spielblock ${s.bi?s.bi.idx:""}${s.bi?" von "+s.bi.total:""}</div><h1>${esc(s.bt)}</h1><p class="sub">${s.of} Fragen – gleich geht's los!</p>`;return;
+  }
+  if(s.phase==="question"){
+    const ak=s.qi+"@"+s.qs;
+    if(P.answered[ak]!==undefined){app.innerHTML=`<div class="big">${SHAPES[P.answered[ak]]}</div><h2>Antwort gesendet</h2><p class="sub">Warte auf die anderen …</p>`;return}
+    app.innerHTML=`
+      <p class="sub">Block ${s.bi?s.bi.idx:""} · Frage ${s.nr} / ${s.of} · <span id="pcd">${s.left}</span> s</p>
+      <div class="pq">${esc(s.q)}</div>
+      <div class="pans ${s.a.length===2?"two":""}">${s.a.map((a,k)=>`<button class="ans c${k}" data-k="${k}"><span class="shape">${SHAPES[k]}</span><span>${esc(a)}</span></button>`).join("")}</div>`;
+    let left=s.left;P.cd=setInterval(()=>{left--;const el=$("#pcd");if(el)el.textContent=Math.max(0,left);if(left<=0)clearInterval(P.cd)},1000);
+    app.querySelectorAll(".pans .ans").forEach(b=>b.onclick=()=>{
+      const k=+b.dataset.k;P.answered[ak]=k;
+      P.T.pub("u",{k:"ans",id:P.id,q:s.qi,a:k});
+      if(navigator.vibrate)navigator.vibrate(40);
+      P.lastKey="";playerRender();
+    });
+    return;
+  }
+  if(s.phase==="reveal"){
+    if(!me){app.innerHTML=`<div class="big">⏳</div><h2>Auswertung …</h2>`;P.lastKey="";return}
+    const res=me[4];
+    document.body.classList.add(res===1?"result-ok":"result-bad");
+    app.innerHTML=res===1?`<div class="big">✔</div><h1>Richtig!</h1><p class="pscore">+${me[3]} Punkte</p><p class="sub" style="color:#fff">Platz ${me[2]} · ${me[1]} Punkte</p>`
+      :`<div class="big">✖</div><h1>${res===0?"Leider falsch":"Keine Antwort"}</h1><p class="sub" style="color:#fff">Richtig: ${esc(s.c.map(i=>s.a[i]).join(" / "))}</p>${meLine(me)}`;
+    return;
+  }
+  if(s.phase==="board"){app.innerHTML=`<h2>Zwischenstand</h2>${me?`<div class="big">#${me[2]}</div><p class="pscore">${me[1]} Punkte</p>`:""}<p class="sub">Gleich geht's weiter …</p>`;return}
+  if(s.phase==="pause"){app.innerHTML=`<div class="big">☕</div><h2>Pause – gleich geht's weiter</h2>${me?`<p class="pscore">Platz ${me[2]} · ${me[1]} Punkte</p>`:""}<p class="sub">Der nächste Spielblock erscheint hier automatisch. Falls du die Seite geschlossen hast: QR-Code erneut scannen – deine Punkte bleiben erhalten.</p>`;return}
+  if(s.phase==="end")app.innerHTML=`<h1>Quiz beendet</h1>${me?`<div class="big">${me[2]<=3?["🥇","🥈","🥉"][me[2]-1]:"#"+me[2]}</div><p class="pscore">${me[1]} Punkte</p><p class="sub">von ${s.n} Teilnehmern</p>`:""}<p class="sub">Danke fürs Mitmachen!</p>`;
+}
+function renderBingo(s,me){
+  document.body.classList.add("bingo-mode");document.body.classList.remove("result-ok","result-bad");
+  clearInterval(P.cd);
+  const key="bingo:"+s.round,mk="rq_bingo_"+P.pin+"_"+s.round;
+  let marks=[];try{marks=JSON.parse(sstore.get(mk)||"[]")}catch(e){}
+  const myWin=(s.win||[]).find(w=>w[0]===P.id);
+  const status=()=>{
+    const el=$("#bst");if(!el)return;
+    const line=hasLine(marks);
+    if(myWin){el.innerHTML=`<div class="bingo-win">🎉 BINGO – Platz ${myWin[1]}! +${myWin[2]} Punkte</div>`;return}
+    if(P.bingoSent[s.round]&&line){el.innerHTML=`<p class="sub">Gemeldet – wird bestätigt …</p>`;return}
+    el.innerHTML=line?`<button class="btn green bingo-btn" id="bb">BINGO!</button>`:`<p class="sub">${(s.win||[]).length?`Schon ${(s.win||[]).length} Bingo – weiter geht's!`:"Tippe Begriffe an, sobald sie fallen."}</p>`;
+    const bb=$("#bb");if(bb)bb.onclick=()=>{P.bingoSent[s.round]=1;P.T.pub("u",{k:"bingo",id:P.id,round:s.round,marks});if(navigator.vibrate)navigator.vibrate([60,40,60]);status()};
+  };
+  if(P.lastKey!==key){
+    P.lastKey=key;
+    const card=bingoCard(s.terms||[],P.id,s.round);
+    app.innerHTML=`<p class="sub">Anhang-Bingo · Runde ${s.round}</p>
+      <div class="bingo">${card.map((t,i)=>`<button class="cell ${marks.includes(i)?"on":""}" data-i="${i}">${esc(t)}</button>`).join("")}</div>
+      <div id="bst"></div>${me?`<p class="sub" id="bme">Platz ${me[2]} · ${me[1]} Punkte</p>`:""}`;
+    app.querySelectorAll(".bingo .cell").forEach(c=>c.onclick=()=>{
+      if(myWin)return;
+      const i=+c.dataset.i;marks=marks.includes(i)?marks.filter(x=>x!==i):marks.concat(i);
+      c.classList.toggle("on",marks.includes(i));sstore.set(mk,JSON.stringify(marks));status();
+    });
+  }
+  const bme=$("#bme");if(bme&&me)bme.textContent=`Platz ${me[2]} · ${me[1]} Punkte`;
+  status();
+}
+
+/* ======================= Start ======================= */
+(function init(){
+  const j=params.get("join");
+  if(j!==null||params.has("play"))playerEnter(/^\d{6}$/.test(j||"")?j:"");
+  else hostSetup();
+})();
+
+</script>
+</body>
+</html>
